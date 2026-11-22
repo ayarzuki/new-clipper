@@ -132,3 +132,29 @@ func TestTranscribeChunkedNoWordsIsNoSpeech(t *testing.T) {
 		t.Fatalf("got %+v", e)
 	}
 }
+
+func TestTranscribeChunkedReusesFinishedChunks(t *testing.T) {
+	dir := t.TempDir()
+	split := func(_ context.Context, src, dst string, start, dur float64) error {
+		return os.WriteFile(dst, []byte("x"), 0o644)
+	}
+	p := &stubProvider{max: 1200, res: func(i int) Result { return Result{Words: words(1), AudioSeconds: 1203} }}
+	if _, err := TranscribeChunked(context.Background(), p, "audio.ogg", 2500, "", dir, split); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.calls) != 3 {
+		t.Fatalf("first run: %d calls", len(p.calls))
+	}
+	os.Remove(filepath.Join(dir, "asr_chunks", "chunk_02.stub.result.json"))
+	p2 := &stubProvider{max: 1200, res: func(i int) Result { return Result{Words: words(5), AudioSeconds: 100} }}
+	r, err := TranscribeChunked(context.Background(), p2, "audio.ogg", 2500, "", dir, split)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p2.calls) != 1 || filepath.Base(p2.calls[0]) != "chunk_02.ogg" {
+		t.Fatalf("resume must only transcribe the unfinished chunk, calls %v", p2.calls)
+	}
+	if want := []float64{1, 1201, 2405}; !eq(starts(r.Words), want) {
+		t.Fatalf("merged words %v", starts(r.Words))
+	}
+}

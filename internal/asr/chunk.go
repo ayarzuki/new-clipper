@@ -86,38 +86,66 @@ func hasSpeech(r Result) bool {
 	return false
 }
 
+// cached returns a chunk result saved by an earlier (interrupted) run, so a
+// resume never re-transcribes (or re-pays for) finished chunks.
+func cached(path string) (Result, bool) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return Result{}, false
+	}
+	var r Result
+	return r, json.Unmarshal(b, &r) == nil
+}
+
+func saveChunk(path string, r Result) error {
+	b, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(path+".tmp", b, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(path+".tmp", path)
+}
+
 // TranscribeChunked calls the provider once, or once per chunk when the audio
-// is longer than the provider accepts.
+// is longer than the provider accepts. Each finished chunk is saved and
+// reused on resume.
 func TranscribeChunked(ctx context.Context, p Provider, audioPath string, durationS float64, lang, jobDir string, split Splitter) (Result, error) {
 	L := p.MaxChunkSeconds()
+	chunkDir := filepath.Join(jobDir, "asr_chunks")
+	if err := os.MkdirAll(chunkDir, 0o755); err != nil {
+		return Result{}, err
+	}
+	n := 1
+	if durationS > L {
+		n = int(math.Ceil(durationS / L))
+	}
 	var parts []Result
 	var offsets []float64
-	if durationS <= L {
-		r, err := p.Transcribe(ctx, audioPath, lang)
+	for i := 0; i < n; i++ {
+		start := float64(i) * L
+		done := filepath.Join(chunkDir, fmt.Sprintf("chunk_%02d.%s.result.json", i, p.Name()))
+		if r, ok := cached(done); ok {
+			parts, offsets = append(parts, r), append(offsets, start)
+			continue
+		}
+		src := audioPath
+		if n > 1 {
+			src = filepath.Join(chunkDir, fmt.Sprintf("chunk_%02d.ogg", i))
+			if err := split(ctx, audioPath, src, start, min(L+overlap, durationS-start)); err != nil {
+				return Result{}, err
+			}
+		}
+		r, err := p.Transcribe(ctx, src, lang)
 		if err != nil {
 			return Result{}, err
 		}
-		writeRaw(jobDir, 0, r)
-		parts, offsets = []Result{r}, []float64{0}
-	} else {
-		chunkDir := filepath.Join(jobDir, "asr_chunks")
-		if err := os.MkdirAll(chunkDir, 0o755); err != nil {
+		writeRaw(jobDir, i, r)
+		if err := saveChunk(done, r); err != nil {
 			return Result{}, err
 		}
-		n := int(math.Ceil(durationS / L))
-		for i := 0; i < n; i++ {
-			start := float64(i) * L
-			dst := filepath.Join(chunkDir, fmt.Sprintf("chunk_%02d.ogg", i))
-			if err := split(ctx, audioPath, dst, start, min(L+overlap, durationS-start)); err != nil {
-				return Result{}, err
-			}
-			r, err := p.Transcribe(ctx, dst, lang)
-			if err != nil {
-				return Result{}, err
-			}
-			writeRaw(jobDir, i, r)
-			parts, offsets = append(parts, r), append(offsets, start)
-		}
+		parts, offsets = append(parts, r), append(offsets, start)
 	}
 	merged := MergeChunks(parts, offsets)
 	if !hasSpeech(merged) {
