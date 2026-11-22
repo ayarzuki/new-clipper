@@ -1,0 +1,37 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,108,&H00FFFFFF,&H0099D334,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,4,1,2,40,40,520,1
+Style: Hook,Arial,84,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,5,2,8,60,60,200,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 1,0:00:00.00,0:00:03.00,Hook,,0,0,0,,{\fade(200,300)}Fix schema drift with one simple check
+Dialogue: 0,0:00:00.00,0:00:02.44,Default,,0,0,0,,{\k81}Stop {\k81}running {\k81}expensive
+Dialogue: 0,0:00:02.44,0:00:04.88,Default,,0,0,0,,{\k81}full {\k81}table {\k81}scans
+Dialogue: 0,0:00:04.88,0:00:07.31,Default,,0,0,0,,{\k81}just {\k81}to {\k81}catch
+Dialogue: 0,0:00:07.31,0:00:09.75,Default,,0,0,0,,{\k81}unexpected {\k81}schema {\k81}drift
+Dialogue: 0,0:00:09.75,0:00:12.19,Default,,0,0,0,,{\k81}across {\k81}billions {\k81}of
+Dialogue: 0,0:00:12.19,0:00:13.00,Default,,0,0,0,,{\k81}rows.
+Dialogue: 0,0:00:13.00,0:00:15.47,Default,,0,0,0,,{\k81}Use {\k83}an {\k81}Avro
+Dialogue: 0,0:00:15.47,0:00:17.94,Default,,0,0,0,,{\k82}schema {\k82}registry {\k81}with
+Dialogue: 0,0:00:17.94,0:00:20.41,Default,,0,0,0,,{\k82}forward {\k82}compatibility {\k81}checks
+Dialogue: 0,0:00:20.41,0:00:22.88,Default,,0,0,0,,{\k82}at {\k82}producer {\k81}time
+Dialogue: 0,0:00:22.88,0:00:25.35,Default,,0,0,0,,{\k82}and {\k82}fail {\k81}fast
+Dialogue: 0,0:00:25.35,0:00:27.00,Default,,0,0,0,,{\k83}before {\k81}ingestion.
+Dialogue: 0,0:00:27.00,0:00:30.23,Default,,0,0,0,,{\k107}Enforcing {\k107}schemas {\k107}at
+Dialogue: 0,0:00:30.23,0:00:33.46,Default,,0,0,0,,{\k107}write {\k106}time {\k107}eliminates
+Dialogue: 0,0:00:33.46,0:00:36.69,Default,,0,0,0,,{\k108}seventy {\k107}percent {\k106}of
+Dialogue: 0,0:00:36.69,0:00:39.92,Default,,0,0,0,,{\k107}downstream {\k107}pipeline {\k107}outages
+Dialogue: 0,0:00:39.92,0:00:41.00,Default,,0,0,0,,{\k107}entirely.
+Dialogue: 0,0:00:41.00,0:00:43.62,Default,,0,0,0,,{\k87}That {\k87}wraps {\k87}up
+Dialogue: 0,0:00:43.62,0:00:46.25,Default,,0,0,0,,{\k87}our {\k87}architecture {\k87}deep
+Dialogue: 0,0:00:46.25,0:00:48.88,Default,,0,0,0,,{\k87}dive {\k87}for {\k87}today.
+Dialogue: 0,0:00:48.88,0:00:51.50,Default,,0,0,0,,{\k87}Follow {\k87}for {\k87}more
+Dialogue: 0,0:00:51.50,0:00:54.12,Default,,0,0,0,,{\k87}reliable {\k87}data {\k87}engineering
+Dialogue: 0,0:00:54.12,0:00:55.00,Default,,0,0,0,,{\k87}insights.

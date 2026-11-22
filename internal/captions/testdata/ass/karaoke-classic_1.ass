@@ -1,0 +1,38 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,108,&H00FFFFFF,&H0099D334,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,4,1,2,40,40,520,1
+Style: Hook,Arial,84,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,5,2,8,60,60,200,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 1,0:00:00.00,0:00:03.00,Hook,,0,0,0,,{\fade(200,300)}Stop building messy data pipelines today
+Dialogue: 0,0:00:00.00,0:00:00.69,Default,,0,0,0,,{\k35}Welcome {\k34}back.
+Dialogue: 0,0:00:00.69,0:00:01.73,Default,,0,0,0,,{\k35}Today {\k33}we're {\k35}diving
+Dialogue: 0,0:00:01.73,0:00:02.77,Default,,0,0,0,,{\k35}into {\k33}the {\k35}fundamental
+Dialogue: 0,0:00:02.77,0:00:03.81,Default,,0,0,0,,{\k35}rules {\k33}of {\k35}great
+Dialogue: 0,0:00:03.81,0:00:04.50,Default,,0,0,0,,{\k34}data {\k34}pipelines.
+Dialogue: 0,0:00:04.50,0:00:05.88,Default,,0,0,0,,{\k46}Rule {\k46}number {\k46}one
+Dialogue: 0,0:00:05.88,0:00:07.25,Default,,0,0,0,,{\k45}is {\k46}dead {\k46}simple:
+Dialogue: 0,0:00:07.25,0:00:08.62,Default,,0,0,0,,{\k46}never {\k46}mutate {\k44}your
+Dialogue: 0,0:00:08.62,0:00:10.00,Default,,0,0,0,,{\k46}raw {\k45}incoming {\k46}stream.
+Dialogue: 0,0:00:10.00,0:00:12.18,Default,,0,0,0,,{\k73}Rule {\k71}number {\k73}two:
+Dialogue: 0,0:00:12.18,0:00:14.36,Default,,0,0,0,,{\k73}every {\k73}single {\k71}transformation
+Dialogue: 0,0:00:14.36,0:00:16.55,Default,,0,0,0,,{\k73}DAG {\k73}must {\k73}be
+Dialogue: 0,0:00:16.55,0:00:18.00,Default,,0,0,0,,{\k71}completely {\k73}idempotent.
+Dialogue: 0,0:00:18.00,0:00:19.50,Default,,0,0,0,,{\k50}If {\k50}a {\k50}pipeline
+Dialogue: 0,0:00:19.50,0:00:21.00,Default,,0,0,0,,{\k50}worker {\k50}fails {\k50}halfway
+Dialogue: 0,0:00:21.00,0:00:22.50,Default,,0,0,0,,{\k50}through, {\k50}re-running {\k50}it
+Dialogue: 0,0:00:22.50,0:00:24.00,Default,,0,0,0,,{\k50}should {\k50}yield {\k50}the
+Dialogue: 0,0:00:24.00,0:00:25.50,Default,,0,0,0,,{\k50}exact {\k50}same {\k50}state
+Dialogue: 0,0:00:25.50,0:00:27.00,Default,,0,0,0,,{\k50}without {\k50}duplicate {\k50}records.
+Dialogue: 0,0:00:27.00,0:00:28.85,Default,,0,0,0,,{\k62}Follow {\k60}these {\k62}three
+Dialogue: 0,0:00:28.85,0:00:30.69,Default,,0,0,0,,{\k60}rules {\k61}and {\k61}your
+Dialogue: 0,0:00:30.69,0:00:32.54,Default,,0,0,0,,{\k61}pipelines {\k61}will {\k61}survive
+Dialogue: 0,0:00:32.54,0:00:34.38,Default,,0,0,0,,{\k60}any {\k62}massive {\k60}scale
+Dialogue: 0,0:00:34.38,0:00:35.00,Default,,0,0,0,,{\k61}spike.
