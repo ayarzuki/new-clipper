@@ -1,0 +1,67 @@
+# new-clipper
+
+Long video (YouTube URL or file) → ready-to-post 9:16 shorts for Reels, TikTok and Shorts. Each clip has burned captions, a voiced hook, and title/caption/hashtags.
+
+`new-clipper` is a Go rewrite of `ai-clipper` built for a small agent VM: **2 vCPU, 8 GB RAM, no GPU** (Ubuntu 24.04). It ships as one static binary, and an AI agent (Muse, Hermes) drives it from the command line. See [`SKILL.md`](SKILL.md) for the agent instructions.
+
+```
+ingest ─▶ asr ─▶ normalize ─▶ select ─▶ render ─▶ package
+yt-dlp    Fish    words →     DeepSeek   ffmpeg     metadata.json
+ffprobe   (or     sentences   + strict   9:16 + ASS
+          Groq)               checks     + Fish hook voice
+```
+
+## Install on the VM
+
+```bash
+bash scripts/setup-vm.sh                    # ffmpeg + yt-dlp (apt if sudo works, else static builds in ~/.local/bin)
+cp dist/new-clipper-linux-amd64 ~/.local/bin/new-clipper
+cp .env.example ~/.local/bin/.env           # then fill in the keys
+new-clipper doctor
+```
+
+Build the binaries on any machine with Go 1.26: `bash scripts/build.sh` (or `scripts\build.ps1` on Windows). This writes `dist/new-clipper-linux-amd64` and a native binary.
+
+## Use
+
+```bash
+new-clipper run <url|file> [--asr fish|groq] [--lang id] [--template bold-pop] [--max-clips 10]
+new-clipper start <url|file> [same flags]   # background; then:
+new-clipper wait <job_id> --timeout 300s    # exit 7 = still running, call again
+new-clipper status <job_id> | list | resume <job_id> | clean --done | templates | doctor | version
+new-clipper run --fake demo                 # offline test, no keys
+```
+
+Each command prints one JSON object on stdout. Exit codes: 0 ok, 1 internal, 2 bad input, 3 config, 4 provider, 5 media, 6 busy, 7 still running, 8 no speech.
+
+## Web UI
+
+`new-clipper serve` serves the original ai-clipper dashboard on `127.0.0.1:8765`. From your machine, open it with `ssh -L 8765:127.0.0.1:8765 <vm>`.
+
+## Why it fits a 2 vCPU / 8 GB VM
+
+- Local files are never copied or re-encoded. Downloads are capped at H.264 ≤1080p, because AV1/VP9 4K is very slow to decode on a CPU.
+- Uploads to the APIs stream from disk with a known length, and clip files are served with Range support. Nothing is read whole into memory.
+- ffmpeg is limited to 2 threads (`-preset veryfast`) and runs at nice 10, so the agent stays responsive. Only one job runs at a time.
+- Workers keep a heartbeat. A crashed job is marked failed instead of blocking the queue.
+
+## Cost per hour of source video
+
+| | Fish ASR (default) | Groq ASR |
+|---|---|---|
+| Transcription | $0.36 | $0.036 |
+| DeepSeek `deepseek-flash` clip selection | ~$0.005 | ~$0.005 |
+| Fish TTS hooks (10 × ~40 bytes at $15/M bytes) | ~$0.0001 | ~$0.0001 |
+| **Total** | **≈ $0.37** | **≈ $0.04** |
+
+## Development
+
+```bash
+go test ./...            # unit + provider fakes + real-ffmpeg end-to-end (needs ffmpeg on PATH)
+go test -short ./...     # skip the ffmpeg tests
+python scripts/dev/gen_goldens.py ../ai-clipper .   # regenerate the caption parity goldens
+```
+
+Caption output is checked byte-for-byte against the Python reference for all 8 templates. Design and plan: `docs/superpowers/`.
+
+Fonts: Liberation Sans/Mono (SIL OFL 1.1) and Anton (SIL OFL 1.1) are bundled; their licences are in `internal/fonts/files/`.
