@@ -260,7 +260,7 @@ func (s *server) postJob(w http.ResponseWriter, r *http.Request) {
 		sendError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	opts := job.Options{Input: input, Fake: mode == "fake", ASR: "fish", Lang: lang, Template: "karaoke-classic",
+	opts := job.Options{Input: input, Fake: mode == "fake", ASR: "auto", Lang: lang, Template: "karaoke-classic",
 		TargetLen: targetLen, MaxClips: num(body, "max_clips", 10), HookVoice: "auto"}
 	j, err := job.Create(s.work, id, opts, time.Now())
 	if err != nil {

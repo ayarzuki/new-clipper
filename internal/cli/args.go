@@ -46,7 +46,7 @@ func addRunFlags(fs *flag.FlagSet, cfg config.Config) *runFlags {
 	f := &runFlags{}
 	fs.BoolVar(&f.fake, "fake", false, "offline deterministic pipeline")
 	fs.StringVar(&f.jobID, "job-id", "", "explicit job id")
-	fs.StringVar(&f.asr, "asr", "fish", "fish or groq")
+	fs.StringVar(&f.asr, "asr", "auto", "auto, fish, groq or local")
 	fs.StringVar(&f.lang, "lang", "", "language hint (ISO 639-1)")
 	fs.StringVar(&f.template, "template", "karaoke-classic", "caption template id")
 	fs.IntVar(&f.targetLen, "target-len", 45, "target clip length in seconds")

@@ -4,6 +4,7 @@ package pipeline
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"time"
 
@@ -95,8 +96,23 @@ func NewDeps(cfg config.Config, opts job.Options, log io.Writer) (Deps, []string
 		d.ASR, d.TTS, d.VoiceKey = asr.Fake{}, toneSynth{d.Media}, "fake-tone"
 		return d, warnings, nil
 	}
-	switch opts.ASR {
-	case "fish", "":
+	provider := opts.ASR
+	if provider == "auto" || provider == "" {
+		switch {
+		case cfg.FishAPIKey != "":
+			provider = "fish"
+		case cfg.GroqAPIKey != "":
+			provider = "groq"
+		default:
+			provider = "local"
+			warnings = append(warnings, fmt.Sprintf("no FISH_API_KEY or GROQ_API_KEY: transcribing locally with Whisper (%s), slower and CPU-heavy", cfg.WhisperModel))
+		}
+	}
+	switch provider {
+	case "local":
+		d.ASR = asr.Local{CLI: cfg.WhisperCLI, FFmpeg: d.Media.FFmpeg, Model: cfg.WhisperModel, ModelsDir: cfg.ModelsDir,
+			ModelsBaseURL: cfg.ModelsBaseURL, Threads: d.Media.Threads, Nice: d.Media.Nice, Log: log}
+	case "fish":
 		if cfg.FishAPIKey == "" {
 			return Deps{}, nil, missingKey("FISH_API_KEY", "--asr fish")
 		}
@@ -107,7 +123,7 @@ func NewDeps(cfg config.Config, opts job.Options, log io.Writer) (Deps, []string
 		}
 		d.ASR = asr.Groq{APIKey: cfg.GroqAPIKey, BaseURL: cfg.GroqBaseURL}
 	default:
-		return Deps{}, nil, apperr.New(apperr.BadInput, "--asr must be fish or groq (got %q)", opts.ASR)
+		return Deps{}, nil, apperr.New(apperr.BadInput, "--asr must be auto, fish, groq or local (got %q)", opts.ASR)
 	}
 	if cfg.DeepSeekAPIKey == "" {
 		return Deps{}, nil, missingKey("DEEPSEEK_API_KEY", "clip selection")

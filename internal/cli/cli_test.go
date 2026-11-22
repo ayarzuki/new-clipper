@@ -108,8 +108,12 @@ func TestRunMissingKeyIsConfig(t *testing.T) {
 	f := filepath.Join(t.TempDir(), "talk.mp4")
 	os.WriteFile(f, []byte("x"), 0o644)
 	code, m, _ := runMain(t, "run", f, "--work-dir", t.TempDir())
-	if code != 3 || errCode(m) != "config" || !strings.Contains(m["error"].(map[string]any)["message"].(string), "FISH_API_KEY") {
-		t.Fatalf("code=%d %v", code, m)
+	if code != 3 || errCode(m) != "config" || !strings.Contains(m["error"].(map[string]any)["message"].(string), "DEEPSEEK_API_KEY") {
+		t.Fatalf("auto ASR falls back to local Whisper, so DeepSeek is the first required key: code=%d %v", code, m)
+	}
+	code, m, _ = runMain(t, "run", f, "--asr", "fish", "--work-dir", t.TempDir())
+	if code != 3 || !strings.Contains(m["error"].(map[string]any)["message"].(string), "FISH_API_KEY") {
+		t.Fatalf("--asr fish must require FISH_API_KEY: code=%d %v", code, m)
 	}
 }
 
@@ -355,5 +359,13 @@ func TestResumeUsesWorkerToken(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(work, ".active")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("slot must be released")
+	}
+}
+
+func TestRunDefaultASRIsAuto(t *testing.T) {
+	fs := newFlags("run")
+	f := addRunFlags(fs, config.FromEnv())
+	if f.asr != "auto" {
+		t.Fatalf("default --asr = %q, want auto", f.asr)
 	}
 }

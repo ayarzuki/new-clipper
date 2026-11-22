@@ -321,3 +321,28 @@ func TestRenderRegeneratesHookWhenHookChanges(t *testing.T) {
 		t.Fatal("a different voice must change the cache key")
 	}
 }
+
+func TestNewDepsAutoASR(t *testing.T) {
+	cases := []struct {
+		cfg  config.Config
+		want string
+		hook bool
+	}{
+		{config.Config{FishAPIKey: "f", DeepSeekAPIKey: "d"}, "fish", true},
+		{config.Config{GroqAPIKey: "g", DeepSeekAPIKey: "d"}, "groq", false},
+		{config.Config{DeepSeekAPIKey: "d", WhisperModel: "small-q5_1", ModelsDir: "models"}, "local", false},
+	}
+	for _, c := range cases {
+		d, warns, err := NewDeps(c.cfg, job.Options{ASR: "auto", HookVoice: "auto"}, nil)
+		if err != nil || d.ASR.Name() != c.want || d.HookVoice != c.hook {
+			t.Fatalf("%s: asr=%v hook=%v err=%v", c.want, d.ASR, d.HookVoice, err)
+		}
+		if c.want == "local" && !strings.Contains(strings.Join(warns, " "), "Whisper") {
+			t.Fatalf("local fallback must warn: %v", warns)
+		}
+	}
+	d, _, err := NewDeps(config.Config{DeepSeekAPIKey: "d"}, job.Options{ASR: "local", HookVoice: "off"}, nil)
+	if err != nil || d.ASR.Name() != "local" {
+		t.Fatalf("explicit local: %v %v", d.ASR, err)
+	}
+}
