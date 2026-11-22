@@ -170,6 +170,9 @@ func cmdResume(e env, args []string) int {
 	}
 	d, warnings, err := pipeline.NewDeps(e.cfg, j.Snapshot().Options, e.stderr)
 	if err != nil {
+		ae := apperr.As(err)
+		j.Update(func(m *job.Manifest) { m.Status, m.Error, m.ErrorInfo = "failed", ae.Message, ae })
+		job.ReleaseSlot(wd, j.M.JobID)
 		return e.fail(j.M.JobID, err)
 	}
 	if err := job.AcquireSlot(wd, j.M.JobID, time.Now()); err != nil {

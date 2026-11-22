@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/ayarzuki/new-clipper/internal/apperr"
+	"github.com/ayarzuki/new-clipper/internal/config"
 	"github.com/ayarzuki/new-clipper/internal/job"
 	"github.com/ayarzuki/new-clipper/internal/testutil"
 )
@@ -253,5 +254,30 @@ func TestList(t *testing.T) {
 		if _, ok := jobs[0].(map[string]any)[k]; !ok {
 			t.Fatalf("missing %s", k)
 		}
+	}
+}
+
+func TestDefaultAddr(t *testing.T) {
+	t.Setenv("PORT", "")
+	if got := serveAddr(config.FromEnv()); got != "127.0.0.1:8765" {
+		t.Fatalf("got %s", got)
+	}
+	t.Setenv("PORT", "9000")
+	if got := serveAddr(config.FromEnv()); got != "127.0.0.1:9000" {
+		t.Fatalf("got %s", got)
+	}
+}
+
+func TestResumeMissingKeyMarksJobFailed(t *testing.T) {
+	noKeys(t)
+	work := t.TempDir()
+	job.Create(work, "k", job.Options{Input: "x.mp4", ASR: "fish"}, time.Now())
+	code, m, _ := runMain(t, "resume", "k", "--work-dir", work)
+	if code != 3 || errCode(m) != "config" {
+		t.Fatalf("code=%d %v", code, m)
+	}
+	j, _ := job.Open(work, "k")
+	if j.M.Status != "failed" || !strings.Contains(j.M.Error, "FISH_API_KEY") || j.M.ErrorInfo == nil {
+		t.Fatalf("job must be marked failed with the key error: %+v", j.M)
 	}
 }

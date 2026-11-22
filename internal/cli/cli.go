@@ -50,6 +50,7 @@ func init() {
 	commands["clean"] = cmdClean
 	commands["templates"] = cmdTemplates
 	commands["version"] = cmdVersion
+	commands["serve"] = cmdServe
 }
 
 func Main(args []string, stdout, stderr io.Writer) int {
