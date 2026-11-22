@@ -1,0 +1,7 @@
+.env
+.tmp/
+dist/
+run-*.log
+work/*
+!work/demo-job/
+*.exe
