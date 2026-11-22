@@ -226,3 +226,17 @@ func TestHeartbeat(t *testing.T) {
 		t.Fatalf("%+v", j2.M)
 	}
 }
+
+func TestAcquireSlotFreshHolderWithoutManifestIsBusy(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, ".active"), []byte("starting"), 0o644)
+	Create(dir, "late", Options{}, t0)
+	if err := AcquireSlot(dir, "late", time.Now()); apperr.As(err).Code != apperr.Busy {
+		t.Fatalf("a just-created slot must be respected, got %v", err)
+	}
+	old := time.Now().Add(-2 * time.Minute)
+	os.Chtimes(filepath.Join(dir, ".active"), old, old)
+	if err := AcquireSlot(dir, "late", time.Now()); err != nil {
+		t.Fatalf("an old slot with no holder manifest must be taken over: %v", err)
+	}
+}

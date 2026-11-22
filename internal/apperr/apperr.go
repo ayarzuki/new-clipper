@@ -33,7 +33,7 @@ type Error struct {
 	Message    string `json:"message"`
 	Retryable  bool   `json:"retryable"`
 	Hint       string `json:"hint,omitempty"`
-	JobID      string `json:"-"`
+	JobID      string `json:"job_id,omitempty"`
 	Err        error  `json:"-"`
 }
 

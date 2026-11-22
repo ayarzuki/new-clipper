@@ -1,17 +1,21 @@
 package main
 
 import (
-	"fmt"
 	"os"
+	"path/filepath"
+
+	"github.com/ayarzuki/new-clipper/internal/cli"
+	"github.com/ayarzuki/new-clipper/internal/config"
 )
 
 var Version = "dev"
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "version" {
-		fmt.Printf("{\"ok\":true,\"version\":%q}\n", Version)
-		return
+	paths := []string{".env"}
+	if exe, err := os.Executable(); err == nil {
+		paths = append(paths, filepath.Join(filepath.Dir(exe), ".env"))
 	}
-	fmt.Fprintln(os.Stderr, "usage: new-clipper version")
-	os.Exit(2)
+	config.LoadDotEnv(paths...)
+	cli.Version = Version
+	os.Exit(cli.Main(os.Args[1:], os.Stdout, os.Stderr))
 }

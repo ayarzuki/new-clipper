@@ -53,6 +53,9 @@ func AcquireSlot(workDir, jobID string, now time.Time) error {
 			if !reaped && hj.Snapshot().Active() {
 				return busy(holder)
 			}
+		} else if st, serr := os.Stat(path); serr == nil && now.Sub(st.ModTime()) < staleAfter {
+			// The holder may be between taking the slot and writing its manifest.
+			return busy(holder)
 		}
 		if cur, _ := os.ReadFile(path); strings.TrimSpace(string(cur)) == holder {
 			os.Remove(path)

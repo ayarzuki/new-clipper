@@ -2,8 +2,10 @@ package apperr
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -48,5 +50,14 @@ func TestAsWrapsPlainErrors(t *testing.T) {
 	e := As(errors.New("boom"))
 	if e.Code != Internal || e.Message != "boom" {
 		t.Fatalf("got %+v", e)
+	}
+}
+
+func TestJobIDSerialized(t *testing.T) {
+	e := New(Busy, "busy")
+	e.JobID = "a"
+	b, _ := json.Marshal(e)
+	if !strings.Contains(string(b), `"job_id":"a"`) {
+		t.Fatalf("%s", b)
 	}
 }
