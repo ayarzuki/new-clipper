@@ -5,3 +5,7 @@ run-*.log
 work/*
 !work/demo-job/
 *.exe
+
+# Source videos to clip (kept local, never committed)
+input/*
+!input/.gitkeep
