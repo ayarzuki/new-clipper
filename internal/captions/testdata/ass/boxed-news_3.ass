@@ -1,0 +1,37 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Trebuchet MS,106,&H0024BFBF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,2,0,2,40,40,520,1
+Style: Hook,Arial,84,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,5,2,8,60,60,200,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 1,0:00:00.00,0:00:03.00,Hook,,0,0,0,,{\fade(200,300)}FIX SCHEMA DRIFT WITH ONE SIMPLE CHECK
+Dialogue: 0,0:00:00.00,0:00:02.44,Default,,0,0,0,,{\an2\bord2}STOP RUNNING EXPENSIVE
+Dialogue: 0,0:00:02.44,0:00:04.88,Default,,0,0,0,,{\an2\bord2}FULL TABLE SCANS
+Dialogue: 0,0:00:04.88,0:00:07.31,Default,,0,0,0,,{\an2\bord2}JUST TO CATCH
+Dialogue: 0,0:00:07.31,0:00:09.75,Default,,0,0,0,,{\an2\bord2}UNEXPECTED SCHEMA DRIFT
+Dialogue: 0,0:00:09.75,0:00:12.19,Default,,0,0,0,,{\an2\bord2}ACROSS BILLIONS OF
+Dialogue: 0,0:00:12.19,0:00:13.00,Default,,0,0,0,,{\an2\bord2}ROWS.
+Dialogue: 0,0:00:13.00,0:00:15.47,Default,,0,0,0,,{\an2\bord2}USE AN AVRO
+Dialogue: 0,0:00:15.47,0:00:17.94,Default,,0,0,0,,{\an2\bord2}SCHEMA REGISTRY WITH
+Dialogue: 0,0:00:17.94,0:00:20.41,Default,,0,0,0,,{\an2\bord2}FORWARD COMPATIBILITY CHECKS
+Dialogue: 0,0:00:20.41,0:00:22.88,Default,,0,0,0,,{\an2\bord2}AT PRODUCER TIME
+Dialogue: 0,0:00:22.88,0:00:25.35,Default,,0,0,0,,{\an2\bord2}AND FAIL FAST
+Dialogue: 0,0:00:25.35,0:00:27.00,Default,,0,0,0,,{\an2\bord2}BEFORE INGESTION.
+Dialogue: 0,0:00:27.00,0:00:30.23,Default,,0,0,0,,{\an2\bord2}ENFORCING SCHEMAS AT
+Dialogue: 0,0:00:30.23,0:00:33.46,Default,,0,0,0,,{\an2\bord2}WRITE TIME ELIMINATES
+Dialogue: 0,0:00:33.46,0:00:36.69,Default,,0,0,0,,{\an2\bord2}SEVENTY PERCENT OF
+Dialogue: 0,0:00:36.69,0:00:39.92,Default,,0,0,0,,{\an2\bord2}DOWNSTREAM PIPELINE OUTAGES
+Dialogue: 0,0:00:39.92,0:00:41.00,Default,,0,0,0,,{\an2\bord2}ENTIRELY.
+Dialogue: 0,0:00:41.00,0:00:43.62,Default,,0,0,0,,{\an2\bord2}THAT WRAPS UP
+Dialogue: 0,0:00:43.62,0:00:46.25,Default,,0,0,0,,{\an2\bord2}OUR ARCHITECTURE DEEP
+Dialogue: 0,0:00:46.25,0:00:48.88,Default,,0,0,0,,{\an2\bord2}DIVE FOR TODAY.
+Dialogue: 0,0:00:48.88,0:00:51.50,Default,,0,0,0,,{\an2\bord2}FOLLOW FOR MORE
+Dialogue: 0,0:00:51.50,0:00:54.12,Default,,0,0,0,,{\an2\bord2}RELIABLE DATA ENGINEERING
+Dialogue: 0,0:00:54.12,0:00:55.00,Default,,0,0,0,,{\an2\bord2}INSIGHTS.

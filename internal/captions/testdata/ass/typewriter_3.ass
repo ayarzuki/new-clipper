@@ -1,0 +1,76 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Courier New,90,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,2,40,40,520,1
+Style: Hook,Arial,84,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,5,2,8,60,60,200,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 1,0:00:00.00,0:00:03.00,Hook,,0,0,0,,{\fade(200,300)}Fix schema drift with one simple check
+Dialogue: 0,0:00:00.00,0:00:00.81,Default,,0,0,0,,Stop|
+Dialogue: 0,0:00:00.81,0:00:01.62,Default,,0,0,0,,running|
+Dialogue: 0,0:00:01.62,0:00:02.44,Default,,0,0,0,,expensive|
+Dialogue: 0,0:00:02.44,0:00:03.25,Default,,0,0,0,,full|
+Dialogue: 0,0:00:03.25,0:00:04.06,Default,,0,0,0,,table|
+Dialogue: 0,0:00:04.06,0:00:04.88,Default,,0,0,0,,scans|
+Dialogue: 0,0:00:04.88,0:00:05.69,Default,,0,0,0,,just|
+Dialogue: 0,0:00:05.69,0:00:06.50,Default,,0,0,0,,to|
+Dialogue: 0,0:00:06.50,0:00:07.31,Default,,0,0,0,,catch|
+Dialogue: 0,0:00:07.31,0:00:08.12,Default,,0,0,0,,unexpected|
+Dialogue: 0,0:00:08.12,0:00:08.94,Default,,0,0,0,,schema|
+Dialogue: 0,0:00:08.94,0:00:09.75,Default,,0,0,0,,drift|
+Dialogue: 0,0:00:09.75,0:00:10.56,Default,,0,0,0,,across|
+Dialogue: 0,0:00:10.56,0:00:11.38,Default,,0,0,0,,billions|
+Dialogue: 0,0:00:11.38,0:00:12.19,Default,,0,0,0,,of|
+Dialogue: 0,0:00:12.19,0:00:13.00,Default,,0,0,0,,rows.|
+Dialogue: 0,0:00:13.00,0:00:13.82,Default,,0,0,0,,Use|
+Dialogue: 0,0:00:13.82,0:00:14.65,Default,,0,0,0,,an|
+Dialogue: 0,0:00:14.65,0:00:15.47,Default,,0,0,0,,Avro|
+Dialogue: 0,0:00:15.47,0:00:16.29,Default,,0,0,0,,schema|
+Dialogue: 0,0:00:16.29,0:00:17.12,Default,,0,0,0,,registry|
+Dialogue: 0,0:00:17.12,0:00:17.94,Default,,0,0,0,,with|
+Dialogue: 0,0:00:17.94,0:00:18.76,Default,,0,0,0,,forward|
+Dialogue: 0,0:00:18.76,0:00:19.59,Default,,0,0,0,,compatibility|
+Dialogue: 0,0:00:19.59,0:00:20.41,Default,,0,0,0,,checks|
+Dialogue: 0,0:00:20.41,0:00:21.24,Default,,0,0,0,,at|
+Dialogue: 0,0:00:21.24,0:00:22.06,Default,,0,0,0,,producer|
+Dialogue: 0,0:00:22.06,0:00:22.88,Default,,0,0,0,,time|
+Dialogue: 0,0:00:22.88,0:00:23.71,Default,,0,0,0,,and|
+Dialogue: 0,0:00:23.71,0:00:24.53,Default,,0,0,0,,fail|
+Dialogue: 0,0:00:24.53,0:00:25.35,Default,,0,0,0,,fast|
+Dialogue: 0,0:00:25.35,0:00:26.18,Default,,0,0,0,,before|
+Dialogue: 0,0:00:26.18,0:00:27.00,Default,,0,0,0,,ingestion.|
+Dialogue: 0,0:00:27.00,0:00:28.08,Default,,0,0,0,,Enforcing|
+Dialogue: 0,0:00:28.08,0:00:29.15,Default,,0,0,0,,schemas|
+Dialogue: 0,0:00:29.15,0:00:30.23,Default,,0,0,0,,at|
+Dialogue: 0,0:00:30.23,0:00:31.31,Default,,0,0,0,,write|
+Dialogue: 0,0:00:31.31,0:00:32.38,Default,,0,0,0,,time|
+Dialogue: 0,0:00:32.38,0:00:33.46,Default,,0,0,0,,eliminates|
+Dialogue: 0,0:00:33.46,0:00:34.54,Default,,0,0,0,,seventy|
+Dialogue: 0,0:00:34.54,0:00:35.62,Default,,0,0,0,,percent|
+Dialogue: 0,0:00:35.62,0:00:36.69,Default,,0,0,0,,of|
+Dialogue: 0,0:00:36.69,0:00:37.77,Default,,0,0,0,,downstream|
+Dialogue: 0,0:00:37.77,0:00:38.85,Default,,0,0,0,,pipeline|
+Dialogue: 0,0:00:38.85,0:00:39.92,Default,,0,0,0,,outages|
+Dialogue: 0,0:00:39.92,0:00:41.00,Default,,0,0,0,,entirely.|
+Dialogue: 0,0:00:41.00,0:00:41.88,Default,,0,0,0,,That|
+Dialogue: 0,0:00:41.88,0:00:42.75,Default,,0,0,0,,wraps|
+Dialogue: 0,0:00:42.75,0:00:43.62,Default,,0,0,0,,up|
+Dialogue: 0,0:00:43.62,0:00:44.50,Default,,0,0,0,,our|
+Dialogue: 0,0:00:44.50,0:00:45.38,Default,,0,0,0,,architecture|
+Dialogue: 0,0:00:45.38,0:00:46.25,Default,,0,0,0,,deep|
+Dialogue: 0,0:00:46.25,0:00:47.12,Default,,0,0,0,,dive|
+Dialogue: 0,0:00:47.12,0:00:48.00,Default,,0,0,0,,for|
+Dialogue: 0,0:00:48.00,0:00:48.88,Default,,0,0,0,,today.|
+Dialogue: 0,0:00:48.88,0:00:49.75,Default,,0,0,0,,Follow|
+Dialogue: 0,0:00:49.75,0:00:50.62,Default,,0,0,0,,for|
+Dialogue: 0,0:00:50.62,0:00:51.50,Default,,0,0,0,,more|
+Dialogue: 0,0:00:51.50,0:00:52.38,Default,,0,0,0,,reliable|
+Dialogue: 0,0:00:52.38,0:00:53.25,Default,,0,0,0,,data|
+Dialogue: 0,0:00:53.25,0:00:54.12,Default,,0,0,0,,engineering|
+Dialogue: 0,0:00:54.12,0:00:55.00,Default,,0,0,0,,insights.|

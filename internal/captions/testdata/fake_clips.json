@@ -1,0 +1,65 @@
+[
+  {
+    "id": 1,
+    "start": "00:00:00.000",
+    "end": "00:00:35.000",
+    "start_s": 0.0,
+    "end_s": 35.0,
+    "duration": 35,
+    "duration_s": 35,
+    "title": "The 3 rules of great data pipelines",
+    "hook": "Stop building messy data pipelines today",
+    "caption": "Mastering modern data engineering comes down to 3 core principles. Are you following all 3? #dataengineering #bigdata",
+    "hashtags": [
+      "#dataengineering",
+      "#bigdata",
+      "#python",
+      "#coding"
+    ],
+    "virality_score": 88,
+    "score": 88,
+    "reason": "Clear listicle setup with actionable payoffs and strong hook."
+  },
+  {
+    "id": 2,
+    "start": "00:00:40.000",
+    "end": "00:01:21.000",
+    "start_s": 40.0,
+    "end_s": 81.0,
+    "duration": 41,
+    "duration_s": 41,
+    "title": "Why your ETL jobs fail at 3 AM",
+    "hook": "Every data engineer makes this fatal mistake",
+    "caption": "Why does PagerDuty always ring at 3 AM? Dead letter queues will save your sleep schedule. #dataengineering #cloud",
+    "hashtags": [
+      "#dataengineering",
+      "#cloud",
+      "#softwaredeveloper",
+      "#devops"
+    ],
+    "virality_score": 72,
+    "score": 72,
+    "reason": "Relatable developer pain point with concrete architectural solution."
+  },
+  {
+    "id": 3,
+    "start": "00:01:25.000",
+    "end": "00:02:20.000",
+    "start_s": 85.0,
+    "end_s": 140.0,
+    "duration": 55,
+    "duration_s": 55,
+    "title": "Never run full table scans for schema drift",
+    "hook": "Fix schema drift with one simple check",
+    "caption": "Stop running expensive full table scans just to catch schema drift. Enforce compatibility at the producer! #dataengineering",
+    "hashtags": [
+      "#dataengineering",
+      "#tech",
+      "#sql",
+      "#programming"
+    ],
+    "virality_score": 45,
+    "score": 45,
+    "reason": "High-signal performance optimization eliminating production outages."
+  }
+]

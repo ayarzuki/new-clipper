@@ -1,0 +1,47 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Impact,118,&H00FFFFFF,&H0024BFBF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,5,2,2,40,40,520,1
+Style: Hook,Arial,84,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,5,2,8,60,60,200,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 1,0:00:00.00,0:00:03.00,Hook,,0,0,0,,{\fade(200,300)}FIX SCHEMA DRIFT WITH ONE SIMPLE CHECK
+Dialogue: 0,0:00:00.00,0:00:01.62,Default,,0,0,0,,🔥 {\k81}STOP {\k81}RUNNING
+Dialogue: 0,0:00:01.62,0:00:03.25,Default,,0,0,0,,{\k81}EXPENSIVE {\k81}FULL
+Dialogue: 0,0:00:03.25,0:00:04.88,Default,,0,0,0,,{\k81}TABLE {\k81}SCANS
+Dialogue: 0,0:00:04.88,0:00:06.50,Default,,0,0,0,,{\k81}JUST {\k81}TO
+Dialogue: 0,0:00:06.50,0:00:08.12,Default,,0,0,0,,{\k81}CATCH {\k81}UNEXPECTED
+Dialogue: 0,0:00:08.12,0:00:09.75,Default,,0,0,0,,{\k81}SCHEMA {\k81}DRIFT
+Dialogue: 0,0:00:09.75,0:00:11.38,Default,,0,0,0,,{\k81}ACROSS {\k81}BILLIONS
+Dialogue: 0,0:00:11.38,0:00:13.00,Default,,0,0,0,,{\k81}OF {\k81}ROWS.
+Dialogue: 0,0:00:13.00,0:00:14.65,Default,,0,0,0,,{\k81}USE {\k83}AN
+Dialogue: 0,0:00:14.65,0:00:16.29,Default,,0,0,0,,{\k81}AVRO {\k82}SCHEMA
+Dialogue: 0,0:00:16.29,0:00:17.94,Default,,0,0,0,,{\k82}REGISTRY {\k81}WITH
+Dialogue: 0,0:00:17.94,0:00:19.59,Default,,0,0,0,,{\k82}FORWARD {\k82}COMPATIBILITY
+Dialogue: 0,0:00:19.59,0:00:21.24,Default,,0,0,0,,{\k81}CHECKS {\k82}AT
+Dialogue: 0,0:00:21.24,0:00:22.88,Default,,0,0,0,,{\k82}PRODUCER {\k81}TIME
+Dialogue: 0,0:00:22.88,0:00:24.53,Default,,0,0,0,,{\k82}AND {\k82}FAIL
+Dialogue: 0,0:00:24.53,0:00:26.18,Default,,0,0,0,,{\k81}FAST {\k83}BEFORE
+Dialogue: 0,0:00:26.18,0:00:27.00,Default,,0,0,0,,{\k81}INGESTION.
+Dialogue: 0,0:00:27.00,0:00:29.15,Default,,0,0,0,,{\k107}ENFORCING {\k107}SCHEMAS
+Dialogue: 0,0:00:29.15,0:00:31.31,Default,,0,0,0,,{\k107}AT {\k107}WRITE
+Dialogue: 0,0:00:31.31,0:00:33.46,Default,,0,0,0,,{\k106}TIME {\k107}ELIMINATES
+Dialogue: 0,0:00:33.46,0:00:35.62,Default,,0,0,0,,{\k108}SEVENTY {\k107}PERCENT
+Dialogue: 0,0:00:35.62,0:00:37.77,Default,,0,0,0,,{\k106}OF {\k107}DOWNSTREAM
+Dialogue: 0,0:00:37.77,0:00:39.92,Default,,0,0,0,,{\k107}PIPELINE {\k107}OUTAGES
+Dialogue: 0,0:00:39.92,0:00:41.00,Default,,0,0,0,,{\k107}ENTIRELY.
+Dialogue: 0,0:00:41.00,0:00:42.75,Default,,0,0,0,,{\k87}THAT {\k87}WRAPS
+Dialogue: 0,0:00:42.75,0:00:44.50,Default,,0,0,0,,{\k87}UP {\k87}OUR
+Dialogue: 0,0:00:44.50,0:00:46.25,Default,,0,0,0,,{\k87}ARCHITECTURE {\k87}DEEP
+Dialogue: 0,0:00:46.25,0:00:48.00,Default,,0,0,0,,{\k87}DIVE {\k87}FOR
+Dialogue: 0,0:00:48.00,0:00:48.88,Default,,0,0,0,,{\k87}TODAY.
+Dialogue: 0,0:00:48.88,0:00:50.62,Default,,0,0,0,,{\k87}FOLLOW {\k87}FOR
+Dialogue: 0,0:00:50.62,0:00:52.38,Default,,0,0,0,,{\k87}MORE {\k87}RELIABLE
+Dialogue: 0,0:00:52.38,0:00:54.12,Default,,0,0,0,,{\k87}DATA {\k87}ENGINEERING
+Dialogue: 0,0:00:54.12,0:00:55.00,Default,,0,0,0,,{\k87}INSIGHTS.

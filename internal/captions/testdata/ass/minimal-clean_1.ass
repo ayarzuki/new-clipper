@@ -1,0 +1,33 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Helvetica,68,&H00E6E6E6,&H00FFFFFF,&H00000000,&H8C000000,0,0,0,0,100,100,0,0,1,0,0,2,40,40,520,1
+Style: Hook,Arial,84,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,5,2,8,60,60,200,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 1,0:00:00.00,0:00:03.00,Hook,,0,0,0,,{\fade(200,300)}Stop building messy data pipelines today
+Dialogue: 0,0:00:00.00,0:00:00.69,Default,,0,0,0,,{\fad(150,150)}Welcome back.
+Dialogue: 0,0:00:00.69,0:00:02.08,Default,,0,0,0,,{\fad(150,150)}Today we're diving into
+Dialogue: 0,0:00:02.08,0:00:03.46,Default,,0,0,0,,{\fad(150,150)}the fundamental rules of
+Dialogue: 0,0:00:03.46,0:00:04.50,Default,,0,0,0,,{\fad(150,150)}great data pipelines.
+Dialogue: 0,0:00:04.50,0:00:06.33,Default,,0,0,0,,{\fad(150,150)}Rule number one is
+Dialogue: 0,0:00:06.33,0:00:08.17,Default,,0,0,0,,{\fad(150,150)}dead simple: never mutate
+Dialogue: 0,0:00:08.17,0:00:10.00,Default,,0,0,0,,{\fad(150,150)}your raw incoming stream.
+Dialogue: 0,0:00:10.00,0:00:12.91,Default,,0,0,0,,{\fad(150,150)}Rule number two: every
+Dialogue: 0,0:00:12.91,0:00:15.82,Default,,0,0,0,,{\fad(150,150)}single transformation DAG must
+Dialogue: 0,0:00:15.82,0:00:18.00,Default,,0,0,0,,{\fad(150,150)}be completely idempotent.
+Dialogue: 0,0:00:18.00,0:00:20.00,Default,,0,0,0,,{\fad(150,150)}If a pipeline worker
+Dialogue: 0,0:00:20.00,0:00:22.00,Default,,0,0,0,,{\fad(150,150)}fails halfway through, re-running
+Dialogue: 0,0:00:22.00,0:00:24.00,Default,,0,0,0,,{\fad(150,150)}it should yield the
+Dialogue: 0,0:00:24.00,0:00:26.00,Default,,0,0,0,,{\fad(150,150)}exact same state without
+Dialogue: 0,0:00:26.00,0:00:27.00,Default,,0,0,0,,{\fad(150,150)}duplicate records.
+Dialogue: 0,0:00:27.00,0:00:29.46,Default,,0,0,0,,{\fad(150,150)}Follow these three rules
+Dialogue: 0,0:00:29.46,0:00:31.92,Default,,0,0,0,,{\fad(150,150)}and your pipelines will
+Dialogue: 0,0:00:31.92,0:00:34.38,Default,,0,0,0,,{\fad(150,150)}survive any massive scale
+Dialogue: 0,0:00:34.38,0:00:35.00,Default,,0,0,0,,{\fad(150,150)}spike.
