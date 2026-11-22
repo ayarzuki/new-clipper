@@ -20,9 +20,18 @@ type Job struct {
 	Dir string
 	M   Manifest
 	mu  sync.Mutex
+	// owner is this process's pid once it runs the job (StartHeartbeat);
+	// writes are then refused if another process reaped that pid.
+	owner    int
+	onReaped func()
+	reaped   bool
 }
 
-const staleAfter = 60 * time.Second
+const (
+	staleAfter = 60 * time.Second
+	// deadAfter reaps even when the pid exists, which covers pid reuse.
+	deadAfter = 10 * time.Minute
+)
 
 func Create(workDir, id string, opts Options, now time.Time) (*Job, error) {
 	j := &Job{Dir: filepath.Join(workDir, id)}
@@ -74,6 +83,17 @@ func (j *Job) Snapshot() Manifest {
 }
 
 func (j *Job) write() error {
+	if j.owner != 0 {
+		var disk Manifest
+		if b, err := os.ReadFile(j.Path("manifest.json")); err == nil && json.Unmarshal(b, &disk) == nil &&
+			disk.ReapedPID == j.owner {
+			if !j.reaped && j.onReaped != nil {
+				go j.onReaped()
+			}
+			j.reaped = true
+			return apperr.New(apperr.Internal, "job %s was marked dead by another process; stopping", j.M.JobID)
+		}
+	}
 	b, err := json.MarshalIndent(j.M, "", "  ")
 	if err != nil {
 		return err
@@ -126,23 +146,31 @@ func parseTime(s string) (time.Time, bool) {
 }
 
 // IsStale reports a queued/running job whose worker stopped refreshing its heartbeat.
-func IsStale(m Manifest, now time.Time) bool {
-	if !m.Active() {
-		return false
-	}
+func silence(m Manifest, now time.Time) (time.Duration, bool) {
 	ref := m.Heartbeat
 	if ref == "" {
 		ref = m.Created
 	}
 	t, ok := parseTime(ref)
 	if !ok {
-		return false
+		return 0, false
 	}
-	return now.Sub(t) > staleAfter
+	return now.Sub(t), true
 }
 
+func IsStale(m Manifest, now time.Time) bool {
+	d, ok := silence(m, now)
+	return m.Active() && ok && d > staleAfter
+}
+
+// ReapIfStale marks a job failed when its worker stopped heartbeating. A
+// worker whose process still exists is given up to deadAfter (a paused VM).
 func ReapIfStale(j *Job, now time.Time) (bool, error) {
-	if !IsStale(j.Snapshot(), now) {
+	m := j.Snapshot()
+	if !IsStale(m, now) {
+		return false, nil
+	}
+	if d, _ := silence(m, now); pidAlive(m.PID) && d < deadAfter {
 		return false, nil
 	}
 	err := j.Update(func(m *Manifest) {
@@ -158,14 +186,19 @@ func ReapIfStale(j *Job, now time.Time) (bool, error) {
 				stage = s
 			}
 		}
-		m.Status, m.Error = "failed", msg
+		m.Status, m.Error, m.ReapedPID = "failed", msg, m.PID
 		m.ErrorInfo = &apperr.Error{Code: apperr.Internal, Stage: stage, Message: msg, Retryable: true,
 			Hint: "resume the job with: new-clipper resume " + m.JobID}
 	})
 	return err == nil, err
 }
 
-func (j *Job) StartHeartbeat(ctx context.Context, interval time.Duration) {
+// StartHeartbeat marks this process as the job's worker and refreshes the
+// heartbeat. onReaped is called once if another process declares it dead.
+func (j *Job) StartHeartbeat(ctx context.Context, interval time.Duration, onReaped func()) {
+	j.mu.Lock()
+	j.owner, j.onReaped = os.Getpid(), onReaped
+	j.mu.Unlock()
 	beat := func() {
 		j.Update(func(m *Manifest) {
 			m.PID = os.Getpid()

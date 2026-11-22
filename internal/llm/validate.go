@@ -42,7 +42,11 @@ func Validate(raw []RawClip, s []transcript.Sentence, durationS float64, maxClip
 		return v
 	}
 	var cands []candidate
+	finite := func(v Stamp) bool { return !math.IsNaN(float64(v)) && !math.IsInf(float64(v), 0) }
 	for _, r := range raw {
+		if !finite(r.Start) || !finite(r.End) {
+			continue
+		}
 		st, en := clamp(float64(r.Start)), clamp(float64(r.End))
 		if len(s) > 0 {
 			st = nearest(st, s, func(x transcript.Sentence) float64 { return x.Start })

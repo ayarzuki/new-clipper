@@ -21,7 +21,13 @@ var fixedNow = func() time.Time { return time.Date(2026, 11, 22, 10, 15, 0, 0, t
 
 type spawnRec struct{ ids []string }
 
-func (s *spawnRec) spawn(workDir, id string) (int, error) { s.ids = append(s.ids, id); return 1, nil }
+func (s *spawnRec) spawn(workDir, id, token string) (int, error) {
+	if token == "" {
+		panic("server must hand the worker a slot token")
+	}
+	s.ids = append(s.ids, id)
+	return 1, nil
+}
 
 func setup(t *testing.T) (*httptest.Server, string, *spawnRec) {
 	t.Helper()
@@ -195,7 +201,7 @@ func TestPostJobsBusy(t *testing.T) {
 	srv, work, _ := setup(t)
 	x, _ := job.Create(work, "x", job.Options{}, time.Now())
 	x.Update(func(m *job.Manifest) { m.Status, m.Heartbeat = "running", time.Now().UTC().Format(time.RFC3339) })
-	job.AcquireSlot(work, "x", time.Now())
+	job.AcquireSlot(work, "x", "tx", time.Now())
 	if code, m := post(t, srv.URL+"/api/jobs", `{"url_or_path":"fake:a","mode":"fake"}`); code != 409 || m["error"] != "a job is already running" || m["job_id"] != "x" {
 		t.Fatalf("%d %v", code, m)
 	}
@@ -250,5 +256,33 @@ func TestStaleJobReapedOnRead(t *testing.T) {
 	_, body, _ := get(t, srv.URL+"/api/jobs/s")
 	if !strings.Contains(body, `"status": "failed"`) || !strings.Contains(body, "worker died") {
 		t.Fatalf("%s", body)
+	}
+}
+
+func TestPostJobsRequiresJSONContentType(t *testing.T) {
+	srv, _, rec := setup(t)
+	for _, ct := range []string{"text/plain", "application/x-www-form-urlencoded", ""} {
+		req, _ := http.NewRequest("POST", srv.URL+"/api/jobs", strings.NewReader(`{"url_or_path":"fake:x","mode":"fake"}`))
+		if ct != "" {
+			req.Header.Set("Content-Type", ct)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != 415 {
+			t.Errorf("Content-Type %q: status %d, want 415", ct, resp.StatusCode)
+		}
+	}
+	if len(rec.ids) != 0 {
+		t.Fatalf("no job may start without a JSON content type: %v", rec.ids)
+	}
+	req, _ := http.NewRequest("POST", srv.URL+"/api/jobs", strings.NewReader(`{"url_or_path":"fake:y","mode":"fake"}`))
+	req.Header.Set("Content-Type", "application/json; charset=utf-8")
+	resp, _ := http.DefaultClient.Do(req)
+	resp.Body.Close()
+	if resp.StatusCode != 201 {
+		t.Fatalf("JSON with charset must be accepted: %d", resp.StatusCode)
 	}
 }

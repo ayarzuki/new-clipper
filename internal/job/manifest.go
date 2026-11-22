@@ -47,6 +47,7 @@ type Manifest struct {
 	ErrorInfo   *apperr.Error     `json:"error_info,omitempty"`
 	Options     Options           `json:"options"`
 	PID         int               `json:"pid,omitempty"`
+	ReapedPID   int               `json:"reaped_pid,omitempty"`
 	Heartbeat   string            `json:"heartbeat,omitempty"`
 	Progress    *Progress         `json:"progress,omitempty"`
 	Usage       Usage             `json:"usage"`

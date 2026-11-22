@@ -22,12 +22,16 @@ func (s *Stamp) UnmarshalJSON(b []byte) error {
 		if err := json.Unmarshal(b, &str); err != nil {
 			return err
 		}
-		*s = Stamp(timecode.Parse(str))
+		v, ok := timecode.ParseStrict(str)
+		if !ok {
+			v = math.NaN()
+		}
+		*s = Stamp(v)
 		return nil
 	}
 	var f float64
 	if err := json.Unmarshal(b, &f); err != nil {
-		*s = 0
+		*s = Stamp(math.NaN())
 		return nil
 	}
 	*s = Stamp(f)

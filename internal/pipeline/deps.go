@@ -33,6 +33,8 @@ type Deps struct {
 	LLM       Selector
 	TTS       Synth
 	HookVoice bool
+	// VoiceKey identifies the voice and model; it keys the hook audio cache.
+	VoiceKey  string
 	Templates []captions.Template
 	Log       io.Writer
 	Now       func() time.Time
@@ -90,7 +92,7 @@ func NewDeps(cfg config.Config, opts job.Options, log io.Writer) (Deps, []string
 	}
 	d.HookVoice = hook
 	if opts.Fake {
-		d.ASR, d.TTS = asr.Fake{}, toneSynth{d.Media}
+		d.ASR, d.TTS, d.VoiceKey = asr.Fake{}, toneSynth{d.Media}, "fake-tone"
 		return d, warnings, nil
 	}
 	switch opts.ASR {
@@ -117,6 +119,7 @@ func NewDeps(cfg config.Config, opts job.Options, log io.Writer) (Deps, []string
 			voice = cfg.FishVoiceID
 		}
 		d.TTS = tts.Fish{APIKey: cfg.FishAPIKey, Model: cfg.FishTTSModel, BaseURL: cfg.FishBaseURL, VoiceID: voice}
+		d.VoiceKey = cfg.FishTTSModel + "|" + voice
 	}
 	return d, warnings, nil
 }

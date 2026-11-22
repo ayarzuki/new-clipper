@@ -14,7 +14,7 @@ import (
 	"github.com/ayarzuki/new-clipper/internal/web"
 )
 
-type SpawnFunc func(workDir, jobID string) (int, error)
+type SpawnFunc func(workDir, jobID, token string) (int, error)
 
 type server struct {
 	work   string

@@ -6,8 +6,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -154,7 +156,7 @@ func TestAcquireSlotConcurrent(t *testing.T) {
 	var wg sync.WaitGroup
 	for i, id := range ids {
 		wg.Add(1)
-		go func() { defer wg.Done(); errs[i] = AcquireSlot(dir, id, t0.Add(5*time.Second)) }()
+		go func() { defer wg.Done(); errs[i] = AcquireSlot(dir, id, "tok-"+id, t0.Add(5*time.Second)) }()
 	}
 	wg.Wait()
 	winner, wins := "", 0
@@ -183,32 +185,32 @@ func TestAcquireSlotSelfAndStale(t *testing.T) {
 	now := t0.Add(5 * time.Second)
 	a, _ := Create(dir, "a", Options{}, t0)
 	Create(dir, "b", Options{}, t0)
-	if err := AcquireSlot(dir, "a", now); err != nil {
+	if err := AcquireSlot(dir, "a", "ta", now); err != nil {
 		t.Fatal(err)
 	}
-	if err := AcquireSlot(dir, "a", now); err != nil {
-		t.Fatalf("holder must re-acquire: %v", err)
+	if err := AcquireSlot(dir, "a", "ta", now); err != nil {
+		t.Fatalf("holder with its token must re-acquire: %v", err)
 	}
-	if err := AcquireSlot(dir, "b", now); apperr.As(err).Code != apperr.Busy {
+	if err := AcquireSlot(dir, "b", "tb", now); apperr.As(err).Code != apperr.Busy {
 		t.Fatalf("want busy, got %v", err)
 	}
 	a.Update(func(m *Manifest) { m.Status = "done" })
-	if err := AcquireSlot(dir, "b", now); err != nil {
+	if err := AcquireSlot(dir, "b", "tb", now); err != nil {
 		t.Fatalf("done holder must release: %v", err)
 	}
 	Create(dir, "c", Options{}, t0)
-	if err := AcquireSlot(dir, "c", t0.Add(2*time.Minute)); err != nil {
+	if err := AcquireSlot(dir, "c", "tc", t0.Add(2*time.Minute)); err != nil {
 		t.Fatalf("stale holder must be reaped: %v", err)
 	}
 	b, _ := Open(dir, "b")
 	if b.M.Status != "failed" {
 		t.Fatalf("stale holder not reaped: %s", b.M.Status)
 	}
-	ReleaseSlot(dir, "b")
+	ReleaseSlot(dir, "b", "tb")
 	if _, err := os.Stat(filepath.Join(dir, ".active")); err != nil {
 		t.Fatal("release by a non-holder must not remove the slot")
 	}
-	ReleaseSlot(dir, "c")
+	ReleaseSlot(dir, "c", "tc")
 	if _, err := os.Stat(filepath.Join(dir, ".active")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("holder release must remove the slot")
 	}
@@ -218,7 +220,7 @@ func TestHeartbeat(t *testing.T) {
 	dir := t.TempDir()
 	j, _ := Create(dir, "j1", Options{}, t0)
 	ctx, cancel := context.WithCancel(context.Background())
-	j.StartHeartbeat(ctx, 10*time.Millisecond)
+	j.StartHeartbeat(ctx, 10*time.Millisecond, nil)
 	time.Sleep(50 * time.Millisecond)
 	cancel()
 	j2, _ := Open(dir, "j1")
@@ -231,12 +233,86 @@ func TestAcquireSlotFreshHolderWithoutManifestIsBusy(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, ".active"), []byte("starting"), 0o644)
 	Create(dir, "late", Options{}, t0)
-	if err := AcquireSlot(dir, "late", time.Now()); apperr.As(err).Code != apperr.Busy {
+	if err := AcquireSlot(dir, "late", "tl", time.Now()); apperr.As(err).Code != apperr.Busy {
 		t.Fatalf("a just-created slot must be respected, got %v", err)
 	}
 	old := time.Now().Add(-2 * time.Minute)
 	os.Chtimes(filepath.Join(dir, ".active"), old, old)
-	if err := AcquireSlot(dir, "late", time.Now()); err != nil {
+	if err := AcquireSlot(dir, "late", "tl", time.Now()); err != nil {
 		t.Fatalf("an old slot with no holder manifest must be taken over: %v", err)
+	}
+}
+
+func TestAcquireSlotTokenReentry(t *testing.T) {
+	dir := t.TempDir()
+	now := t0.Add(5 * time.Second)
+	Create(dir, "x", Options{}, t0)
+	if err := AcquireSlot(dir, "x", "t1", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := AcquireSlot(dir, "x", "t1", now); err != nil {
+		t.Fatalf("same token must re-enter: %v", err)
+	}
+	for _, tok := range []string{"t2", ""} {
+		if e := apperr.As(AcquireSlot(dir, "x", tok, now)); e == nil || e.Code != apperr.Busy || e.JobID != "x" {
+			t.Fatalf("token %q on an active same-id job must be busy, got %v", tok, e)
+		}
+	}
+}
+
+func TestReapRespectsLiveProcess(t *testing.T) {
+	dir := t.TempDir()
+	j, _ := Create(dir, "live", Options{}, t0)
+	j.Update(func(m *Manifest) { m.Status, m.PID, m.Heartbeat = "running", os.Getpid(), t0.Format(time.RFC3339) })
+	reaped, _ := ReapIfStale(j, t0.Add(2*time.Minute))
+	if runtime.GOOS != "windows" && reaped {
+		t.Fatal("a paused but live worker must not be reaped after 2 minutes")
+	}
+	if runtime.GOOS == "windows" && !reaped {
+		t.Fatal("without a PID check (Windows) the heartbeat alone decides")
+	}
+	if reaped, _ := ReapIfStale(j, t0.Add(11*time.Minute)); runtime.GOOS != "windows" && !reaped {
+		t.Fatal("after 10 minutes without a heartbeat the job is reaped even if the PID exists (PID reuse)")
+	}
+	j2, _ := Open(dir, "live")
+	if j2.M.ReapedPID != os.Getpid() {
+		t.Fatalf("reaper must record the reaped pid: %+v", j2.M)
+	}
+}
+
+func TestReapedWorkerStopsWriting(t *testing.T) {
+	dir := t.TempDir()
+	j, _ := Create(dir, "w", Options{}, t0)
+	var calls int32
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	j.StartHeartbeat(ctx, time.Hour, func() { atomic.AddInt32(&calls, 1) })
+	other, _ := Open(dir, "w")
+	other.Update(func(m *Manifest) { m.Status, m.Error, m.ReapedPID = "failed", "worker died (pid x)", os.Getpid() })
+	if err := j.Update(func(m *Manifest) { m.Status = "running" }); err == nil {
+		t.Fatal("a reaped worker's write must be refused")
+	}
+	j.Update(func(m *Manifest) { m.Status = "done" })
+	disk, _ := Open(dir, "w")
+	if disk.M.Status != "failed" || disk.M.Error != "worker died (pid x)" {
+		t.Fatalf("reaper's verdict was overwritten: %+v", disk.M)
+	}
+	time.Sleep(20 * time.Millisecond)
+	if atomic.LoadInt32(&calls) != 1 {
+		t.Fatalf("onReaped must fire exactly once, fired %d", calls)
+	}
+}
+
+func TestReleaseSlotRequiresToken(t *testing.T) {
+	dir := t.TempDir()
+	Create(dir, "x", Options{}, t0)
+	AcquireSlot(dir, "x", "t1", t0)
+	ReleaseSlot(dir, "x", "t2")
+	if _, err := os.Stat(filepath.Join(dir, ".active")); err != nil {
+		t.Fatal("a stale holder of the same job id must not release a relaunched slot")
+	}
+	ReleaseSlot(dir, "x", "t1")
+	if _, err := os.Stat(filepath.Join(dir, ".active")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("the token holder must release the slot")
 	}
 }

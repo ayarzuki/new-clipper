@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -221,6 +222,12 @@ func str(body map[string]any, def string, keys ...string) (string, bool) {
 }
 
 func (s *server) postJob(w http.ResponseWriter, r *http.Request) {
+	// A JSON content type forces a CORS preflight, which this server never
+	// grants, so a web page cannot start (paid) jobs through an ssh tunnel.
+	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
+		sendError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
+		return
+	}
 	raw, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
 	if len(raw) == 0 {
 		sendError(w, http.StatusBadRequest, "Request body required")
@@ -244,7 +251,8 @@ func (s *server) postJob(w http.ResponseWriter, r *http.Request) {
 	mode, _ := str(body, "fake", "mode")
 	targetLen := num(body, "target_len_s", num(body, "target_len", 45))
 	id := naming.JobID(input, s.now())
-	if err := job.AcquireSlot(s.work, id, time.Now()); err != nil {
+	token := job.NewToken()
+	if err := job.AcquireSlot(s.work, id, token, time.Now()); err != nil {
 		if e := apperr.As(err); e.Code == apperr.Busy {
 			sendJSON(w, http.StatusConflict, map[string]any{"error": "a job is already running", "job_id": e.JobID})
 			return
@@ -256,12 +264,12 @@ func (s *server) postJob(w http.ResponseWriter, r *http.Request) {
 		TargetLen: targetLen, MaxClips: num(body, "max_clips", 10), HookVoice: "auto"}
 	j, err := job.Create(s.work, id, opts, time.Now())
 	if err != nil {
-		job.ReleaseSlot(s.work, id)
+		job.ReleaseSlot(s.work, id, token)
 		sendError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if _, err := s.spawn(s.work, id); err != nil {
-		job.ReleaseSlot(s.work, id)
+	if _, err := s.spawn(s.work, id, token); err != nil {
+		job.ReleaseSlot(s.work, id, token)
 		j.Update(func(m *job.Manifest) { m.Status, m.Error = "failed", "could not start worker: "+err.Error() })
 		sendError(w, http.StatusInternalServerError, "could not start worker: "+err.Error())
 		return

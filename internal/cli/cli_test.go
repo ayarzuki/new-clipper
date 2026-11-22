@@ -117,7 +117,7 @@ func holdRunning(t *testing.T, work, id string, heartbeat time.Time) {
 	t.Helper()
 	j, _ := job.Create(work, id, job.Options{Input: id}, heartbeat)
 	j.Update(func(m *job.Manifest) { m.Status, m.Heartbeat = "running", heartbeat.UTC().Format(time.RFC3339) })
-	if err := job.AcquireSlot(work, id, heartbeat); err != nil {
+	if err := job.AcquireSlot(work, id, "hold-"+id, heartbeat); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -136,14 +136,17 @@ func TestBusy(t *testing.T) {
 
 func TestStartSpawnsWorker(t *testing.T) {
 	work := t.TempDir()
-	var gotExe, gotWork, gotID string
+	var gotExe, gotWork, gotID, gotToken, gotFrom string
 	orig := Spawn
-	Spawn = func(exe, workDir, jobID string) (int, error) {
-		gotExe, gotWork, gotID = exe, workDir, jobID
+	Spawn = func(exe, workDir, jobID, token, from string) (int, error) {
+		gotExe, gotWork, gotID, gotToken, gotFrom = exe, workDir, jobID, token, from
 		return 4242, nil
 	}
 	t.Cleanup(func() { Spawn = orig })
 	code, m, _ := runMain(t, "start", "--fake", "demo4", "--work-dir", work)
+	if gotToken == "" || gotFrom != "" {
+		t.Fatalf("token %q from %q", gotToken, gotFrom)
+	}
 	if code != 0 || m["ok"] != true || m["status"] != "queued" || m["job_id"] != "demo4" || gotID != "demo4" || gotExe == "" {
 		t.Fatalf("code=%d %v exe=%q id=%q", code, m, gotExe, gotID)
 	}
@@ -151,8 +154,14 @@ func TestStartSpawnsWorker(t *testing.T) {
 		t.Fatalf("%v work=%s", m, gotWork)
 	}
 	b, _ := os.ReadFile(filepath.Join(work, ".active"))
-	if string(b) != "demo4" {
-		t.Fatalf("slot holder %q", b)
+	if string(b) != "demo4"+"\n"+gotToken {
+		t.Fatalf("slot content %q", b)
+	}
+	if code, m, _ := runMain(t, "start", "--fake", "demo4", "--work-dir", work); code != 6 || errCode(m) != "busy" {
+		t.Fatalf("second start of the same job must be busy: %d %v", code, m)
+	}
+	if code, m, _ := runMain(t, "resume", "demo4", "--work-dir", work); code != 6 || errCode(m) != "busy" {
+		t.Fatalf("resume of a queued/running job must be busy: %d %v", code, m)
 	}
 }
 
@@ -279,5 +288,72 @@ func TestResumeMissingKeyMarksJobFailed(t *testing.T) {
 	j, _ := job.Open(work, "k")
 	if j.M.Status != "failed" || !strings.Contains(j.M.Error, "FISH_API_KEY") || j.M.ErrorInfo == nil {
 		t.Fatalf("job must be marked failed with the key error: %+v", j.M)
+	}
+}
+
+func stubSpawn(t *testing.T) *[]string {
+	t.Helper()
+	got := &[]string{}
+	orig := Spawn
+	Spawn = func(exe, workDir, jobID, token, from string) (int, error) {
+		*got = []string{jobID, token, from}
+		return 7, nil
+	}
+	t.Cleanup(func() { Spawn = orig })
+	return got
+}
+
+func TestResumeDetachRelaunchesFailedJob(t *testing.T) {
+	work := t.TempDir()
+	got := stubSpawn(t)
+	j, _ := job.Create(work, "f", job.Options{Input: "f", Fake: true}, time.Now().Add(-time.Hour))
+	j.Update(func(m *job.Manifest) { m.Status, m.Error, m.ReapedPID = "failed", "boom", 99 })
+	code, m, _ := runMain(t, "resume", "f", "--detach", "--from-stage", "render", "--work-dir", work)
+	if code != 0 || m["status"] != "queued" || m["job_id"] != "f" {
+		t.Fatalf("code=%d %v", code, m)
+	}
+	if (*got)[0] != "f" || (*got)[1] == "" || (*got)[2] != "render" {
+		t.Fatalf("spawn got %v", *got)
+	}
+	j2, _ := job.Open(work, "f")
+	if j2.M.Status != "queued" || j2.M.Error != "" || j2.M.ErrorInfo != nil || j2.M.Heartbeat == "" || j2.M.ReapedPID != 0 {
+		t.Fatalf("relaunched job must be reset to queued: %+v", j2.M)
+	}
+	if job.IsStale(j2.M, time.Now()) {
+		t.Fatal("a just-relaunched job must not look stale")
+	}
+}
+
+func TestStartExistingJobPassesFromStage(t *testing.T) {
+	work := t.TempDir()
+	got := stubSpawn(t)
+	j, _ := job.Create(work, "g", job.Options{Input: "g", Fake: true}, time.Now())
+	j.Update(func(m *job.Manifest) { m.Status, m.Error = "failed", "boom" })
+	code, m, _ := runMain(t, "start", "--fake", "g", "--from-stage", "select", "--work-dir", work)
+	if code != 0 || (*got)[2] != "select" {
+		t.Fatalf("code=%d %v spawn %v", code, m, *got)
+	}
+	if j2, _ := job.Open(work, "g"); j2.M.Status != "queued" || j2.M.Error != "" {
+		t.Fatalf("%+v", j2.M)
+	}
+}
+
+func TestResumeUsesWorkerToken(t *testing.T) {
+	work := t.TempDir()
+	j, _ := job.Create(work, "w", job.Options{Input: "w", Fake: true}, time.Now())
+	j.Update(func(m *job.Manifest) {
+		for _, s := range job.Stages {
+			m.Stages[s] = "done"
+		}
+	})
+	if err := job.AcquireSlot(work, "w", "worker-tok", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CLIPPER_SLOT_TOKEN", "worker-tok")
+	if code, m, _ := runMain(t, "resume", "w", "--work-dir", work); code != 0 || m["status"] != "done" {
+		t.Fatalf("worker with the slot token must run: %d %v", code, m)
+	}
+	if _, err := os.Stat(filepath.Join(work, ".active")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("slot must be released")
 	}
 }

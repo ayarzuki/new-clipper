@@ -10,24 +10,35 @@ import (
 )
 
 func Parse(s string) float64 {
+	v, _ := ParseStrict(s)
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0
+	}
+	return v
+}
+
+// ParseStrict is Parse that reports failure, including non-finite values.
+func ParseStrict(s string) (float64, bool) {
 	s = strings.ReplaceAll(strings.TrimSpace(s), ",", ".")
 	parts := strings.Split(s, ":")
 	vals := make([]float64, len(parts))
 	for i, p := range parts {
 		v, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
 		if err != nil {
-			return 0
+			return 0, false
 		}
 		vals[i] = v
 	}
+	var out float64
 	switch len(vals) {
 	case 3:
-		return vals[0]*3600 + vals[1]*60 + vals[2]
+		out = vals[0]*3600 + vals[1]*60 + vals[2]
 	case 2:
-		return vals[0]*60 + vals[1]
+		out = vals[0]*60 + vals[1]
 	default:
-		return vals[0]
+		out = vals[0]
 	}
+	return out, !math.IsNaN(out) && !math.IsInf(out, 0)
 }
 
 func pyRound(x float64) int64 { return int64(math.RoundToEven(x)) }

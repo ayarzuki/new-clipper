@@ -25,15 +25,25 @@ func clipFile(c llm.Clip) string {
 	return fmt.Sprintf("clips/%02d_%s.mp4", c.ID, naming.Slugify(c.Title))
 }
 
+// hookCacheKey ties a cached hook voice to the exact text, voice and model,
+// so a re-selected clip never reuses another hook's audio.
+func hookCacheKey(d Deps, hook string) string { return d.VoiceKey + "|" + hook }
+
 // hookVoice returns the cached or freshly generated hook audio and its window.
 func hookVoice(ctx context.Context, j *job.Job, d Deps, c llm.Clip) (string, float64, error) {
 	if !d.HookVoice || strings.TrimSpace(c.Hook) == "" {
 		return "", minHookWindow, nil
 	}
 	path, _ := filepath.Abs(j.Path(fmt.Sprintf("clips/%02d_hook.mp3", c.ID)))
-	if st, err := os.Stat(path); err != nil || st.Size() == 0 {
+	keyPath := j.Path(fmt.Sprintf("clips/%02d_hook.key", c.ID))
+	key := hookCacheKey(d, c.Hook)
+	cached, _ := os.ReadFile(keyPath)
+	if st, err := os.Stat(path); err != nil || st.Size() == 0 || string(cached) != key {
 		n, err := d.TTS.Synthesize(ctx, c.Hook, path)
 		if err != nil {
+			return "", 0, err
+		}
+		if err := os.WriteFile(keyPath, []byte(key), 0o644); err != nil {
 			return "", 0, err
 		}
 		j.Update(func(m *job.Manifest) {

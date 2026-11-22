@@ -83,14 +83,17 @@ The worker keeps running after your tool call ends. Only one job runs at a time.
 
 ## Resuming
 
-Every finished stage is saved. After any failure, run:
+Every finished stage is saved. After a job has **failed**, run:
 
 ```bash
-new-clipper resume <job_id>                    # reuses the job's original options
+new-clipper resume <job_id> --detach             # background, like start; then use wait
+new-clipper resume <job_id>                      # foreground, for short jobs
 new-clipper resume <job_id> --from-stage render  # redo from a stage: ingest|asr|normalize|select|render|package
 ```
 
-Already-paid API work (transcript, clip choice, hook audio) is not repeated.
+`resume` reuses the job's original options. Already-paid API work is not repeated: the transcript, the clip choice, and any hook audio whose text is unchanged.
+
+Resuming (or starting) a job that is still queued or running returns exit 6 `busy`. Use `wait` for that job instead; never start a second copy.
 
 ## YouTube blocked
 

@@ -16,6 +16,7 @@ import (
 	"github.com/ayarzuki/new-clipper/internal/pipeline"
 	"github.com/ayarzuki/new-clipper/internal/report"
 	"github.com/ayarzuki/new-clipper/internal/web"
+	"github.com/ayarzuki/new-clipper/internal/worker"
 )
 
 const heartbeatEvery = 15 * time.Second
@@ -26,6 +27,7 @@ type prepared struct {
 	deps      pipeline.Deps
 	workDir   string
 	fromStage string
+	token     string
 }
 
 func idFor(input string, fake bool, now time.Time) string {
@@ -75,16 +77,18 @@ func prepare(e env, args []string, name string) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := job.AcquireSlot(workDir, id, now); err != nil {
+	token := job.NewToken()
+	if err := job.AcquireSlot(workDir, id, token, now); err != nil {
 		return nil, err
 	}
-	p := &prepared{j: existing, deps: deps, workDir: workDir, fromStage: f.fromStage}
+	p := &prepared{j: existing, deps: deps, workDir: workDir, fromStage: f.fromStage, token: token}
 	if p.j == nil {
 		if p.j, err = job.Create(workDir, id, opts, now); err != nil {
-			job.ReleaseSlot(workDir, id)
+			job.ReleaseSlot(workDir, id, token)
 			return nil, err
 		}
 	} else {
+		job.Relaunch(p.j, now)
 		warnings = append(warnings, "job exists: resuming with stored options")
 	}
 	if warnings == nil {
@@ -98,11 +102,11 @@ func signalContext() (context.Context, context.CancelFunc) {
 	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 }
 
-func execute(e env, j *job.Job, d pipeline.Deps, workDir, fromStage string) int {
+func execute(e env, j *job.Job, d pipeline.Deps, workDir, token, fromStage string) int {
 	ctx, cancel := signalContext()
 	defer cancel()
-	defer job.ReleaseSlot(workDir, j.M.JobID)
-	j.StartHeartbeat(ctx, heartbeatEvery)
+	defer job.ReleaseSlot(workDir, j.M.JobID, token)
+	j.StartHeartbeat(ctx, heartbeatEvery, cancel)
 	if err := pipeline.Run(ctx, j, d, fromStage); err != nil {
 		return e.fail(j.M.JobID, err)
 	}
@@ -119,7 +123,7 @@ func cmdRun(e env, args []string) int {
 	if err != nil {
 		return e.fail("", err)
 	}
-	return execute(e, p.j, p.deps, p.workDir, p.fromStage)
+	return execute(e, p.j, p.deps, p.workDir, p.token, p.fromStage)
 }
 
 func cmdStart(e env, args []string) int {
@@ -127,16 +131,22 @@ func cmdStart(e env, args []string) int {
 	if err != nil {
 		return e.fail("", err)
 	}
-	id := p.j.M.JobID
-	pid, err := Spawn(exe(), p.workDir, id)
+	return launch(e, p.j, p.workDir, p.token, p.fromStage)
+}
+
+// launch hands the job (whose slot the caller holds with token) to a
+// detached worker and reports it as queued.
+func launch(e env, j *job.Job, workDir, token, fromStage string) int {
+	id := j.M.JobID
+	pid, err := Spawn(exe(), workDir, id, token, fromStage)
 	if err != nil {
-		job.ReleaseSlot(p.workDir, id)
-		p.j.Update(func(m *job.Manifest) { m.Status, m.Error = "failed", "could not start worker: "+err.Error() })
+		job.ReleaseSlot(workDir, id, token)
+		j.Update(func(m *job.Manifest) { m.Status, m.Error = "failed", "could not start worker: "+err.Error() })
 		return e.fail(id, apperr.New(apperr.Internal, "could not start worker: %v", err))
 	}
-	dir, _ := filepath.Abs(p.j.Dir)
+	dir, _ := filepath.Abs(j.Dir)
 	e.emit(map[string]any{"ok": true, "job_id": id, "status": "queued", "work_dir": dir,
-		"log": filepath.Join(dir, "run.log"), "pid": pid, "warnings": p.j.Snapshot().Warnings})
+		"log": filepath.Join(dir, "run.log"), "pid": pid, "warnings": j.Snapshot().Warnings})
 	return 0
 }
 
@@ -146,6 +156,7 @@ func openJob(e env, args []string, name string) (*job.Job, string, *flagSetExtra
 	workDir := addWorkDir(fs, e.cfg)
 	fs.StringVar(&x.fromStage, "from-stage", "", "")
 	fs.DurationVar(&x.timeout, "timeout", 300*time.Second, "")
+	fs.BoolVar(&x.detach, "detach", false, "")
 	pos, err := ParseInterspersed(fs, args)
 	if err != nil {
 		return nil, "", nil, err
@@ -161,6 +172,7 @@ func openJob(e env, args []string, name string) (*job.Job, string, *flagSetExtra
 type flagSetExtras struct {
 	fromStage string
 	timeout   time.Duration
+	detach    bool
 }
 
 func cmdResume(e env, args []string) int {
@@ -168,20 +180,29 @@ func cmdResume(e env, args []string) int {
 	if err != nil {
 		return e.fail("", err)
 	}
+	id := j.M.JobID
+	token := os.Getenv(worker.TokenEnv)
+	if token == "" {
+		token = job.NewToken()
+	}
+	if err := job.AcquireSlot(wd, id, token, time.Now()); err != nil {
+		return e.fail(id, err)
+	}
 	d, warnings, err := pipeline.NewDeps(e.cfg, j.Snapshot().Options, e.stderr)
 	if err != nil {
 		ae := apperr.As(err)
 		j.Update(func(m *job.Manifest) { m.Status, m.Error, m.ErrorInfo = "failed", ae.Message, ae })
-		job.ReleaseSlot(wd, j.M.JobID)
-		return e.fail(j.M.JobID, err)
+		job.ReleaseSlot(wd, id, token)
+		return e.fail(id, err)
 	}
-	if err := job.AcquireSlot(wd, j.M.JobID, time.Now()); err != nil {
-		return e.fail(j.M.JobID, err)
-	}
+	job.Relaunch(j, time.Now())
 	if len(warnings) > 0 {
 		j.Update(func(m *job.Manifest) { m.Warnings = warnings })
 	}
-	return execute(e, j, d, wd, x.fromStage)
+	if x.detach {
+		return launch(e, j, wd, token, x.fromStage)
+	}
+	return execute(e, j, d, wd, token, x.fromStage)
 }
 
 func cmdStatus(e env, args []string) int {

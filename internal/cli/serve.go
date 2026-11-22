@@ -21,7 +21,7 @@ func cmdServe(e env, args []string) int {
 		return e.fail("", err)
 	}
 	wd, _ := filepath.Abs(*workDir)
-	h := server.New(wd, func(workDir, id string) (int, error) { return Spawn(exe(), workDir, id) }, time.Now)
+	h := server.New(wd, func(workDir, id, token string) (int, error) { return Spawn(exe(), workDir, id, token, "") }, time.Now)
 	e.emit(map[string]any{"ok": true, "url": "http://" + *addr, "work_dir": wd})
 	fmt.Fprintf(e.stderr, "AI Clipper server listening on http://%s\n", *addr)
 	if err := http.ListenAndServe(*addr, h); err != nil {

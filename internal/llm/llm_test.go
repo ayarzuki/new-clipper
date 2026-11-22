@@ -178,3 +178,19 @@ func TestFakeClips(t *testing.T) {
 		t.Fatalf("got %+v\nwant %+v", got, want)
 	}
 }
+
+func TestValidateDropsUnparseableStamps(t *testing.T) {
+	var raw []RawClip
+	err := json.Unmarshal([]byte(`[
+	  {"start":"62s","end":"00:00:30.000","title":"bad-unit"},
+	  {"start":"NaN","end":"00:00:30.000","title":"nan"},
+	  {"start":"00:00:10.000","end":"Inf","title":"inf"},
+	  {"start":"00:00:10.000","end":"00:00:30.000","title":"ok"}]`), &raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := Validate(raw, sents, 40, 10)
+	if len(got) != 1 || got[0].Title != "ok" {
+		t.Fatalf("only the parseable clip may survive: %+v", got)
+	}
+}

@@ -257,6 +257,7 @@ func TestRenderReusesCachedHookVoice(t *testing.T) {
 	tts := &stubTTS{}
 	d, _, _ := NewDeps(config.Config{}, job.Options{Fake: true}, nil)
 	d.TTS = tts
+	os.WriteFile(j.Path("clips/01_hook.key"), []byte(hookCacheKey(d, "Hi there")), 0o644)
 	if err := render(ctx, j, d); err != nil {
 		t.Fatal(err)
 	}
@@ -271,5 +272,52 @@ func TestRenderReusesCachedHookVoice(t *testing.T) {
 	ass, _ := os.ReadFile(j.Path("clips/01.ass"))
 	if !strings.Contains(string(ass), "Style: Default,Liberation Sans,") || !strings.Contains(string(ass), "0:00:00.00,0:00:03.00,Hook") {
 		t.Fatalf("ass header/hook window:\n%s", string(ass)[:700])
+	}
+}
+
+type copyTTS struct {
+	src   string
+	calls int
+}
+
+func (c *copyTTS) Synthesize(_ context.Context, _ string, dst string) (int, error) {
+	c.calls++
+	b, err := os.ReadFile(c.src)
+	if err != nil {
+		return 0, err
+	}
+	return 3, os.WriteFile(dst, b, 0o644)
+}
+
+func TestRenderRegeneratesHookWhenHookChanges(t *testing.T) {
+	testutil.RequireFFmpeg(t)
+	ctx := context.Background()
+	r := media.NewRunner(nil)
+	j := newJob(t, job.Options{Template: "karaoke-classic"}, "ingest", "asr", "normalize", "select")
+	src, _ := filepath.Abs(j.Path("source.mp4"))
+	if err := r.SynthFakeSource(ctx, src, 20); err != nil {
+		t.Fatal(err)
+	}
+	j.Update(func(m *job.Manifest) { m.SourcePath, m.HasAudio, m.DurationS = src, true, 20 })
+	writeJSONFile(t, j.Path("transcript.json"), sents)
+	writeJSONFile(t, j.Path("segments.json"), []llm.Clip{{ID: 1, StartS: 2, EndS: 18, Title: "New", Hook: "Brand new hook"}})
+	tone := filepath.Join(t.TempDir(), "tone.mp3")
+	r.SynthTone(ctx, tone, 2)
+	r.SynthTone(ctx, j.Path("clips/01_hook.mp3"), 2)
+	d, _, _ := NewDeps(config.Config{}, job.Options{Fake: true}, nil)
+	os.WriteFile(j.Path("clips/01_hook.key"), []byte(hookCacheKey(d, "Old hook from a previous selection")), 0o644)
+	tts := &copyTTS{src: tone}
+	d.TTS = tts
+	if err := render(ctx, j, d); err != nil {
+		t.Fatal(err)
+	}
+	if tts.calls != 1 {
+		t.Fatalf("a changed hook must be re-voiced, TTS called %d times", tts.calls)
+	}
+	if b, _ := os.ReadFile(j.Path("clips/01_hook.key")); string(b) != hookCacheKey(d, "Brand new hook") {
+		t.Fatalf("cache key not updated: %q", b)
+	}
+	if k1, k2 := hookCacheKey(Deps{VoiceKey: "s2.1-pro|v1"}, "x"), hookCacheKey(Deps{VoiceKey: "s2.1-pro|v2"}, "x"); k1 == k2 {
+		t.Fatal("a different voice must change the cache key")
 	}
 }
