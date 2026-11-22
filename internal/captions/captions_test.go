@@ -179,3 +179,16 @@ func TestBuildSRTGuardsZeroLength(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestBuildASSDropEmoji(t *testing.T) {
+	clips, sents := fixtures(t)
+	c := clips[0]
+	in := ASSInput{Hook: c.Hook, ClipStart: c.StartS, ClipEnd: c.EndS, Sentences: sents, Template: Find(templates(t), "hype-emoji"), HookWindow: 3}
+	if !strings.Contains(BuildASS(in), "🔥") {
+		t.Fatal("parity output must keep the emoji")
+	}
+	in.DropEmoji = true
+	if strings.Contains(BuildASS(in), "🔥") {
+		t.Fatal("DropEmoji must remove the emoji prefix (bundled fonts have no emoji glyph)")
+	}
+}

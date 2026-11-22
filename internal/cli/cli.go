@@ -51,6 +51,7 @@ func init() {
 	commands["templates"] = cmdTemplates
 	commands["version"] = cmdVersion
 	commands["serve"] = cmdServe
+	commands["doctor"] = cmdDoctor
 }
 
 func Main(args []string, stdout, stderr io.Writer) int {

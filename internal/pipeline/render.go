@@ -73,7 +73,7 @@ func render(ctx context.Context, j *job.Job, d Deps) error {
 		}
 		assRel := fmt.Sprintf("clips/%02d.ass", c.ID)
 		ass := captions.BuildASS(captions.ASSInput{Hook: c.Hook, ClipStart: c.StartS, ClipEnd: c.EndS, Sentences: sents,
-			Template: tpl, HookWindow: window, FontMap: captions.MapFont})
+			Template: tpl, HookWindow: window, FontMap: captions.MapFont, DropEmoji: true})
 		if err := os.WriteFile(j.Path(assRel), []byte(ass), 0o644); err != nil {
 			return err
 		}

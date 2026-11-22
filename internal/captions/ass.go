@@ -17,6 +17,9 @@ type ASSInput struct {
 	Template           Template
 	HookWindow         float64
 	FontMap            func(string) string
+	// DropEmoji removes the emoji prefix; the bundled fonts have no emoji
+	// glyph, so libass would burn an empty box.
+	DropEmoji bool
 }
 
 var sentenceEnd = regexp.MustCompile(`[.?!]["']?$`)
@@ -120,7 +123,7 @@ func BuildASS(in ASSInput) string {
 				parts[i] = fmt.Sprintf("{\\k%d}%s", max(10, int((w.end-w.start)*100)), up(w.word))
 			}
 			text = strings.Join(parts, " ")
-			if a.Emoji && idx == 0 {
+			if a.Emoji && !in.DropEmoji && idx == 0 {
 				text = "🔥 " + text
 			}
 		case "clean":
