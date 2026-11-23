@@ -430,3 +430,26 @@ func TestRenderResolvesLayoutForOlderJobs(t *testing.T) {
 		t.Fatal("captions not on the seam")
 	}
 }
+
+func TestSelectClearsOldClipOutputs(t *testing.T) {
+	j := newJob(t, job.Options{MaxClips: 5}, "ingest", "asr", "normalize")
+	j.Update(func(m *job.Manifest) { m.DurationS = 40 })
+	writeJSONFile(t, j.Path("transcript.json"), sents)
+	for _, f := range []string{"01_old_title.mp4", "01.ass", "01.srt", "01_poster.jpg", "01_hook.mp3", "01_hook.key"} {
+		os.WriteFile(j.Path("clips/"+f), []byte("x"), 0o644)
+	}
+	d := Deps{LLM: stubLLM{raw: []llm.RawClip{{Start: 10, End: 40, ViralityScore: 70, Title: "new"}}}}
+	if err := selectStage(context.Background(), j, d); err != nil {
+		t.Fatal(err)
+	}
+	for _, gone := range []string{"01_old_title.mp4", "01.ass", "01.srt", "01_poster.jpg"} {
+		if _, err := os.Stat(j.Path("clips/" + gone)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("stale %s must be removed when clips are re-picked", gone)
+		}
+	}
+	for _, kept := range []string{"01_hook.mp3", "01_hook.key"} {
+		if _, err := os.Stat(j.Path("clips/" + kept)); err != nil {
+			t.Fatalf("hook voice cache %s must be kept (it is keyed by text)", kept)
+		}
+	}
+}

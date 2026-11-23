@@ -20,7 +20,10 @@ import (
 	"github.com/ayarzuki/new-clipper/internal/worker"
 )
 
-const heartbeatEvery = 15 * time.Second
+const (
+	heartbeatEvery = 15 * time.Second
+	maxClipsLimit  = 50
+)
 
 // prepared is a validated job request whose slot is held.
 type prepared struct {
@@ -55,6 +58,9 @@ func prepare(e env, args []string, name string) (*prepared, error) {
 		return nil, apperr.New(apperr.BadInput, "%s needs exactly one input: a URL, a video file, or --fake <name>", name)
 	}
 	input := pos[0]
+	if f.maxClips < 1 || f.maxClips > maxClipsLimit {
+		return nil, apperr.New(apperr.BadInput, "--max-clips must be between 1 and %d (got %d)", maxClipsLimit, f.maxClips)
+	}
 	switch f.layout {
 	case "auto", "split", "center":
 	default:
@@ -168,6 +174,7 @@ func openJob(e env, args []string, name string) (*job.Job, string, *flagSetExtra
 	fs.StringVar(&x.fromStage, "from-stage", "", "")
 	fs.DurationVar(&x.timeout, "timeout", 300*time.Second, "")
 	fs.BoolVar(&x.detach, "detach", false, "")
+	fs.IntVar(&x.maxClips, "max-clips", 0, "")
 	pos, err := ParseInterspersed(fs, args)
 	if err != nil {
 		return nil, "", nil, err
@@ -184,6 +191,7 @@ type flagSetExtras struct {
 	fromStage string
 	timeout   time.Duration
 	detach    bool
+	maxClips  int
 }
 
 func cmdResume(e env, args []string) int {
@@ -192,12 +200,20 @@ func cmdResume(e env, args []string) int {
 		return e.fail("", err)
 	}
 	id := j.M.JobID
+	if x.maxClips != 0 {
+		if x.maxClips < 1 || x.maxClips > maxClipsLimit {
+			return e.fail(id, apperr.New(apperr.BadInput, "--max-clips must be between 1 and %d (got %d)", maxClipsLimit, x.maxClips))
+		}
+	}
 	token := os.Getenv(worker.TokenEnv)
 	if token == "" {
 		token = job.NewToken()
 	}
 	if err := job.AcquireSlot(wd, id, token, time.Now()); err != nil {
 		return e.fail(id, err)
+	}
+	if x.maxClips != 0 {
+		j.Update(func(m *job.Manifest) { m.Options.MaxClips = x.maxClips })
 	}
 	d, warnings, err := pipeline.NewDeps(e.cfg, j.Snapshot().Options, e.stderr)
 	if err != nil {

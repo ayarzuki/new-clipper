@@ -392,3 +392,25 @@ func TestLayoutFlags(t *testing.T) {
 		t.Fatalf("default layout %q", f.layout)
 	}
 }
+
+func TestMaxClipsRangeAndResumeOverride(t *testing.T) {
+	for _, n := range []string{"0", "51"} {
+		if code, m, _ := runMain(t, "start", "--fake", "n"+n, "--max-clips", n, "--work-dir", t.TempDir()); code != 2 || errCode(m) != "bad_input" {
+			t.Fatalf("--max-clips %s: code=%d %v", n, code, m)
+		}
+	}
+	work := t.TempDir()
+	got := stubSpawn(t)
+	j, _ := job.Create(work, "mc", job.Options{Input: "mc", Fake: true, MaxClips: 10}, time.Now())
+	j.Update(func(m *job.Manifest) { m.Status = "done" })
+	code, m, _ := runMain(t, "resume", "mc", "--from-stage", "select", "--max-clips", "20", "--detach", "--work-dir", work)
+	if code != 0 || (*got)[2] != "select" {
+		t.Fatalf("code=%d %v spawn %v", code, m, *got)
+	}
+	if j2, _ := job.Open(work, "mc"); j2.M.Options.MaxClips != 20 {
+		t.Fatalf("resume --max-clips must update the job: %d", j2.M.Options.MaxClips)
+	}
+	if code, m, _ := runMain(t, "resume", "mc", "--max-clips", "99", "--work-dir", work); code != 2 || errCode(m) != "bad_input" {
+		t.Fatalf("resume range check: code=%d %v", code, m)
+	}
+}

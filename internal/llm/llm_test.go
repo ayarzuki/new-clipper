@@ -194,3 +194,25 @@ func TestValidateDropsUnparseableStamps(t *testing.T) {
 		t.Fatalf("only the parseable clip may survive: %+v", got)
 	}
 }
+
+func TestPromptAsksForChosenCountAcrossVideo(t *testing.T) {
+	sys, _ := BuildPrompt(sents, SelectOptions{TargetLen: 45, MaxClips: 20})
+	if !strings.Contains(sys, "return 20 clips") || strings.Contains(sys, "6–12") {
+		t.Fatalf("prompt must request the chosen count: %s", sys)
+	}
+	if !strings.Contains(sys, "whole video") {
+		t.Fatal("prompt must ask for clips spread across the whole video")
+	}
+	if sys, _ := BuildPrompt(sents, SelectOptions{}); !strings.Contains(sys, "return 10 clips") {
+		t.Fatal("default count is 10")
+	}
+}
+
+func TestMaxTokensScaleWithClipCount(t *testing.T) {
+	if got := maxTokens(10); got != 4000 {
+		t.Fatalf("10 clips: %d", got)
+	}
+	if got := maxTokens(30); got != 11000 {
+		t.Fatalf("30 clips: %d", got)
+	}
+}

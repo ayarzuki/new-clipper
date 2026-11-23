@@ -113,7 +113,7 @@ Cloud servers often get `Sign in to confirm you're not a bot`. Fix it with eithe
 | `--layout auto\|split\|center` | `auto` | auto: if the video has a streamer facecam (a face that stays in one place), clips show the gameplay on top and the facecam below with captions on the seam; otherwise a center crop |
 | `--facecam x,y,w,h` | detected | manual facecam box in source pixels or fractions (e.g. `0.73,0.63,0.27,0.37`); forces the split layout |
 | `--target-len <s>` | 45 | preferred clip length |
-| `--max-clips <n>` | 10 | |
+| `--max-clips <n>` | 10 | how many clips to make (1–50), spread across the whole video. Change it on a finished job with `resume <job_id> --from-stage select --max-clips 20 --detach` (re-picks clips from the saved transcript, no re-transcription) |
 | `--hook-voice auto\|on\|off` | `auto` | auto = on when `FISH_API_KEY` is set |
 | `--voice <id>` | `FISH_VOICE_ID` | Fish voice model id |
 | `--job-id <id>` | generated | |

@@ -29,6 +29,14 @@ type chatResponse struct {
 	} `json:"usage"`
 }
 
+// maxTokens leaves room for every requested clip (~350 tokens each).
+func maxTokens(clips int) int {
+	if clips <= 0 {
+		clips = 10
+	}
+	return max(4000, 350*clips+500)
+}
+
 // contentAttempts covers DeepSeek's documented blank-content responses in JSON mode.
 const contentAttempts = 3
 
@@ -43,7 +51,7 @@ func (d DeepSeek) Select(ctx context.Context, s []transcript.Sentence, o SelectO
 		"response_format": map[string]string{"type": "json_object"},
 		"thinking":        map[string]string{"type": "disabled"},
 		"temperature":     0.3,
-		"max_tokens":      4000,
+		"max_tokens":      maxTokens(o.MaxClips),
 	})
 	c := d.HTTP
 	if c == nil {
