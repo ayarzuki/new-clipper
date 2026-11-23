@@ -369,3 +369,26 @@ func TestRunDefaultASRIsAuto(t *testing.T) {
 		t.Fatalf("default --asr = %q, want auto", f.asr)
 	}
 }
+
+func TestLayoutFlags(t *testing.T) {
+	work := t.TempDir()
+	got := stubSpawn(t)
+	code, m, _ := runMain(t, "start", "--fake", "lay", "--layout", "split", "--facecam", "0.7,0.6,0.3,0.4", "--work-dir", work)
+	if code != 0 || (*got)[0] != "lay" {
+		t.Fatalf("code=%d %v", code, m)
+	}
+	j, _ := job.Open(work, "lay")
+	if j.M.Options.Layout != "split" || j.M.Options.Facecam != "0.7,0.6,0.3,0.4" {
+		t.Fatalf("%+v", j.M.Options)
+	}
+	for _, bad := range [][]string{{"--layout", "diagonal"}, {"--facecam", "1,2,3"}} {
+		args := append([]string{"start", "--fake", "bad", "--work-dir", t.TempDir()}, bad...)
+		if code, m, _ := runMain(t, args...); code != 2 || errCode(m) != "bad_input" {
+			t.Fatalf("%v: code=%d %v", bad, code, m)
+		}
+	}
+	fs := newFlags("run")
+	if f := addRunFlags(fs, config.FromEnv()); f.layout != "auto" {
+		t.Fatalf("default layout %q", f.layout)
+	}
+}

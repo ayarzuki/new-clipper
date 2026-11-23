@@ -192,3 +192,13 @@ func TestBuildASSDropEmoji(t *testing.T) {
 		t.Fatal("DropEmoji must remove the emoji prefix (bundled fonts have no emoji glyph)")
 	}
 }
+
+func TestBuildASSMarginOverride(t *testing.T) {
+	clips, sents := fixtures(t)
+	c := clips[0]
+	got := BuildASS(ASSInput{Hook: c.Hook, ClipStart: c.StartS, ClipEnd: c.EndS, Sentences: sents,
+		Template: Find(templates(t), "karaoke-classic"), HookWindow: 3, MarginV: 780})
+	if !strings.Contains(got, ",40,40,780,1\n") {
+		t.Fatalf("MarginV override not applied:\n%s", got[:700])
+	}
+}

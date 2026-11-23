@@ -346,3 +346,87 @@ func TestNewDepsAutoASR(t *testing.T) {
 		t.Fatalf("explicit local: %v %v", d.ASR, err)
 	}
 }
+
+func TestSplitLayoutWithManualFacecam(t *testing.T) {
+	testutil.RequireFFmpeg(t)
+	ctx := context.Background()
+	r := media.NewRunner(nil)
+	src := filepath.Join(t.TempDir(), "stream.mp4")
+	if err := r.SynthFakeSource(ctx, src, 20); err != nil {
+		t.Fatal(err)
+	}
+	j := newJob(t, job.Options{Input: src, Layout: "auto", Facecam: "0.75,0.6,0.25,0.4", Template: "karaoke-classic"})
+	d, _, _ := NewDeps(config.Config{}, job.Options{Fake: true}, nil)
+	d.HookVoice = false
+	if err := ingest(ctx, j, d); err != nil {
+		t.Fatal(err)
+	}
+	m := j.Snapshot()
+	if m.Layout != "split" || m.Facecam == nil || *m.Facecam != (media.Box{X: 960, Y: 432, W: 320, H: 288}) || m.SrcW != 1280 || m.SrcH != 720 {
+		t.Fatalf("manifest layout %q facecam %+v src %dx%d", m.Layout, m.Facecam, m.SrcW, m.SrcH)
+	}
+	j.Update(func(m *job.Manifest) {
+		m.Stages["ingest"], m.Stages["asr"], m.Stages["normalize"], m.Stages["select"] = "done", "done", "done", "done"
+	})
+	writeJSONFile(t, j.Path("transcript.json"), sents)
+	writeJSONFile(t, j.Path("segments.json"), []llm.Clip{{ID: 1, StartS: 2, EndS: 18, Title: "Split", Hook: "Top and bottom"}})
+	if err := render(ctx, j, d); err != nil {
+		t.Fatal(err)
+	}
+	out, _ := filepath.Glob(j.Path("clips/01_*.mp4"))
+	info, err := r.Probe(ctx, out[0])
+	if err != nil || info.Width != 1080 || info.Height != 1920 {
+		t.Fatalf("%+v %v", info, err)
+	}
+	ass, _ := os.ReadFile(j.Path("clips/01.ass"))
+	if !strings.Contains(string(ass), ",40,40,780,1\n") {
+		t.Fatal("split layout must put captions on the seam (MarginV 780)")
+	}
+}
+
+func TestLayoutCenterAndFakeSkipDetection(t *testing.T) {
+	testutil.RequireFFmpeg(t)
+	ctx := context.Background()
+	r := media.NewRunner(nil)
+	src := filepath.Join(t.TempDir(), "s.mp4")
+	r.SynthFakeSource(ctx, src, 8)
+	for _, layout := range []string{"center", "auto"} {
+		j := newJob(t, job.Options{Input: src, Layout: layout})
+		if err := ingest(ctx, j, Deps{Media: r}); err != nil {
+			t.Fatal(err)
+		}
+		if m := j.Snapshot(); m.Layout != "center" || m.Facecam != nil {
+			t.Fatalf("%s: a video without a facecam must use the center crop: %q %+v", layout, m.Layout, m.Facecam)
+		}
+	}
+	j := newJob(t, job.Options{Input: src, Layout: "split"})
+	ingest(ctx, j, Deps{Media: r})
+	if m := j.Snapshot(); m.Layout != "center" || !strings.Contains(strings.Join(m.Warnings, " "), "no facecam") {
+		t.Fatalf("forced split without a facecam must fall back with a warning: %q %v", m.Layout, m.Warnings)
+	}
+}
+
+func TestRenderResolvesLayoutForOlderJobs(t *testing.T) {
+	testutil.RequireFFmpeg(t)
+	ctx := context.Background()
+	r := media.NewRunner(nil)
+	src := filepath.Join(t.TempDir(), "old.mp4")
+	if err := r.SynthFakeSource(ctx, src, 20); err != nil {
+		t.Fatal(err)
+	}
+	// A job ingested before layouts existed: no layout/src size in the manifest.
+	j := newJob(t, job.Options{Input: src, Facecam: "0.75,0.6,0.25,0.4"}, "ingest", "asr", "normalize", "select")
+	j.Update(func(m *job.Manifest) { m.SourcePath, m.HasAudio, m.DurationS = src, true, 20 })
+	writeJSONFile(t, j.Path("transcript.json"), sents)
+	writeJSONFile(t, j.Path("segments.json"), []llm.Clip{{ID: 1, StartS: 2, EndS: 12, Title: "Old", Hook: ""}})
+	d, _, _ := NewDeps(config.Config{}, job.Options{Fake: true}, nil)
+	if err := render(ctx, j, d); err != nil {
+		t.Fatal(err)
+	}
+	if m := j.Snapshot(); m.Layout != "split" || m.Facecam == nil || m.SrcW != 1280 {
+		t.Fatalf("render must resolve the layout of an older job: %q %+v %d", m.Layout, m.Facecam, m.SrcW)
+	}
+	if ass, _ := os.ReadFile(j.Path("clips/01.ass")); !strings.Contains(string(ass), ",40,40,780,1\n") {
+		t.Fatal("captions not on the seam")
+	}
+}

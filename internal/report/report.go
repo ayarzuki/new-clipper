@@ -66,6 +66,7 @@ type Result struct {
 	DurationS   float64           `json:"duration_s"`
 	ASRProvider string            `json:"asr_provider,omitempty"`
 	HookVoice   bool              `json:"hook_voice"`
+	Layout      string            `json:"layout,omitempty"`
 	Stages      map[string]string `json:"stages"`
 	Progress    *job.Progress     `json:"progress,omitempty"`
 	Clips       []Clip            `json:"clips"`
@@ -92,7 +93,7 @@ func Build(j *job.Job) (Result, error) {
 	}
 	r := Result{
 		OK: true, JobID: m.JobID, Status: m.Status, WorkDir: dir, Source: m.Source, DurationS: m.DurationS,
-		ASRProvider: m.ASRProvider, HookVoice: m.HookVoice, Stages: m.Stages, Progress: m.Progress,
+		ASRProvider: m.ASRProvider, HookVoice: m.HookVoice, Layout: m.Layout, Stages: m.Stages, Progress: m.Progress,
 		Clips: []Clip{}, Usage: m.Usage, Warnings: m.Warnings, Error: m.Error, ErrorInfo: m.ErrorInfo,
 	}
 	if r.Warnings == nil {

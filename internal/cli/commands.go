@@ -11,6 +11,7 @@ import (
 
 	"github.com/ayarzuki/new-clipper/internal/apperr"
 	"github.com/ayarzuki/new-clipper/internal/captions"
+	"github.com/ayarzuki/new-clipper/internal/facecam"
 	"github.com/ayarzuki/new-clipper/internal/job"
 	"github.com/ayarzuki/new-clipper/internal/naming"
 	"github.com/ayarzuki/new-clipper/internal/pipeline"
@@ -54,6 +55,16 @@ func prepare(e env, args []string, name string) (*prepared, error) {
 		return nil, apperr.New(apperr.BadInput, "%s needs exactly one input: a URL, a video file, or --fake <name>", name)
 	}
 	input := pos[0]
+	switch f.layout {
+	case "auto", "split", "center":
+	default:
+		return nil, apperr.New(apperr.BadInput, "--layout must be auto, split or center (got %q)", f.layout)
+	}
+	if f.facecam != "" {
+		if err := facecam.ValidSyntax(f.facecam); err != nil {
+			return nil, err
+		}
+	}
 	if !f.fake && !pipeline.IsURL(input) {
 		abs, _ := filepath.Abs(input)
 		if st, serr := os.Stat(abs); serr != nil || st.IsDir() {
@@ -68,7 +79,7 @@ func prepare(e env, args []string, name string) (*prepared, error) {
 		id = idFor(input, f.fake, now)
 	}
 	opts := job.Options{Input: input, Fake: f.fake, ASR: f.asr, Lang: f.lang, Template: f.template, TargetLen: f.targetLen,
-		MaxClips: f.maxClips, HookVoice: f.hookVoice, VoiceID: f.voice, Cookies: f.cookie}
+		MaxClips: f.maxClips, HookVoice: f.hookVoice, VoiceID: f.voice, Cookies: f.cookie, Layout: f.layout, Facecam: f.facecam}
 	existing, oerr := job.Open(workDir, id)
 	if oerr == nil {
 		opts = existing.Snapshot().Options

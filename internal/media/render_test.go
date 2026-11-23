@@ -90,3 +90,33 @@ func TestBuildRenderArgsHookNoSourceAudio(t *testing.T) {
 		t.Fatalf("%s / %v", fc, a)
 	}
 }
+
+func TestBuildRenderArgsSplitFacecam(t *testing.T) {
+	p := base()
+	p.SrcW, p.SrcH = 1280, 720
+	p.Facecam = &Box{X: 950, Y: 464, W: 330, H: 256}
+	a := BuildRenderArgs(p, 2)
+	fc := argAfter(a, "-filter_complex")
+	for _, want := range []string{
+		"[0:v]split=2[gt][gf]",
+		"[gt]crop=720:720:280:0,scale=1080:1080[top]",
+		"[gf]crop=330:256:950:464,scale=1080:840[bot]",
+		"[top][bot]vstack=inputs=2,fps=30,ass=clips/01.ass:fontsdir=../.fonts[v]",
+	} {
+		if !strings.Contains(fc, want) {
+			t.Errorf("filter_complex missing %q:\n%s", want, fc)
+		}
+	}
+	if j := strings.Join(a, " "); !strings.Contains(j, "-map [v] -map 0:a:0?") || slices.Contains(a, "-vf") {
+		t.Fatalf("split without hook must map [v] and the source audio: %v", a)
+	}
+	p.HookAudio, p.HookWindow = "/abs/h.mp3", 3
+	fc = argAfter(BuildRenderArgs(p, 2), "-filter_complex")
+	if !strings.Contains(fc, "[v];[0:a]volume=") || !strings.HasSuffix(fc, "[a]") {
+		t.Fatalf("split with hook must add the ducking graph: %s", fc)
+	}
+	p.Vertical = true
+	if fc := argAfter(BuildRenderArgs(p, 2), "-filter_complex"); strings.Contains(fc, "vstack") {
+		t.Fatal("a vertical source never uses the split layout")
+	}
+}

@@ -2,7 +2,10 @@
 // atomic persistence, stale-worker detection and the single active slot.
 package job
 
-import "github.com/ayarzuki/new-clipper/internal/apperr"
+import (
+	"github.com/ayarzuki/new-clipper/internal/apperr"
+	"github.com/ayarzuki/new-clipper/internal/media"
+)
 
 var Stages = []string{"ingest", "asr", "normalize", "select", "render", "package"}
 
@@ -17,6 +20,9 @@ type Options struct {
 	HookVoice string `json:"hook_voice"`
 	VoiceID   string `json:"voice_id"`
 	Cookies   string `json:"cookies"`
+	// Layout is auto, split (gameplay top, facecam bottom) or center.
+	Layout  string `json:"layout,omitempty"`
+	Facecam string `json:"facecam,omitempty"`
 }
 
 type Progress struct {
@@ -56,6 +62,10 @@ type Manifest struct {
 	HasAudio    bool              `json:"has_audio"`
 	ASRProvider string            `json:"asr_provider,omitempty"`
 	HookVoice   bool              `json:"hook_voice"`
+	Layout      string            `json:"layout,omitempty"`
+	Facecam     *media.Box        `json:"facecam,omitempty"`
+	SrcW        int               `json:"src_w,omitempty"`
+	SrcH        int               `json:"src_h,omitempty"`
 }
 
 func (m Manifest) Active() bool { return m.Status == "queued" || m.Status == "running" }

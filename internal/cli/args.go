@@ -34,7 +34,7 @@ func newFlags(name string) *flag.FlagSet {
 type runFlags struct {
 	fake                                                 bool
 	jobID, asr, lang, template, hookVoice, voice, cookie string
-	fromStage, workDir                                   string
+	fromStage, workDir, layout, facecam                  string
 	targetLen, maxClips                                  int
 }
 
@@ -55,6 +55,8 @@ func addRunFlags(fs *flag.FlagSet, cfg config.Config) *runFlags {
 	fs.StringVar(&f.voice, "voice", cfg.FishVoiceID, "Fish voice id")
 	fs.StringVar(&f.cookie, "cookies", cfg.YtdlpCookies, "yt-dlp cookies file")
 	fs.StringVar(&f.fromStage, "from-stage", "", "force redo from this stage")
+	fs.StringVar(&f.layout, "layout", "auto", "auto, split (gameplay top, facecam bottom) or center")
+	fs.StringVar(&f.facecam, "facecam", "", "facecam box x,y,w,h in pixels or fractions (forces split)")
 	fs.StringVar(&f.workDir, "work-dir", cfg.WorkDir, "job workspace directory")
 	return f
 }

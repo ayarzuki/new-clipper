@@ -33,6 +33,8 @@ new-clipper status <job_id> | list | resume <job_id> | clean --done | templates 
 new-clipper run --fake demo                 # offline test, no keys
 ```
 
+Streams with a facecam are detected automatically (a face that stays in one place across the video, found with the pure-Go `pigo` detector). Their clips use a split layout: gameplay 1080×1080 on top, facecam 1080×840 below, captions on the seam. Use `--layout center` to turn this off, or `--facecam x,y,w,h` to set the box by hand.
+
 Each command prints one JSON object on stdout. Exit codes: 0 ok, 1 internal, 2 bad input, 3 config, 4 provider, 5 media, 6 busy, 7 still running, 8 no speech.
 
 ## Web UI

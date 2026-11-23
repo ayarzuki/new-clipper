@@ -20,6 +20,9 @@ type ASSInput struct {
 	// DropEmoji removes the emoji prefix; the bundled fonts have no emoji
 	// glyph, so libass would burn an empty box.
 	DropEmoji bool
+	// MarginV overrides the template's caption margin when > 0 (the split
+	// layout puts captions on the seam between gameplay and facecam).
+	MarginV int
 }
 
 var sentenceEnd = regexp.MustCompile(`[.?!]["']?$`)
@@ -80,10 +83,14 @@ func BuildASS(in ASSInput) string {
 		}
 	}
 
+	marginV := a.MarginV
+	if in.MarginV > 0 {
+		marginV = in.MarginV
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, assHeader, fm(a.Fontname), num(a.Fontsize), a.PrimaryColour, a.SecondaryColour,
 		a.OutlineColour, a.BackColour, flag(a.Bold), flag(a.Italic), num(a.Outline), num(a.Shadow),
-		a.Alignment, a.MarginV, fm("Arial"))
+		a.Alignment, marginV, fm("Arial"))
 
 	up := func(s string) string {
 		if a.Uppercase {

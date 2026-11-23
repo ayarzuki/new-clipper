@@ -19,6 +19,9 @@ import (
 const (
 	minHookWindow = 3.0
 	hookTail      = 0.4
+	// splitCaptionMarginV puts the caption on the seam between the
+	// 1080 px gameplay panel and the facecam panel.
+	splitCaptionMarginV = 780
 )
 
 func clipFile(c llm.Clip) string {
@@ -69,6 +72,24 @@ func render(ctx context.Context, j *job.Job, d Deps) error {
 	if err := readJSON(j.Path("transcript.json"), &sents); err != nil {
 		return err
 	}
+	if m.Layout == "" {
+		// Jobs ingested before layouts existed: decide it now.
+		info, err := d.Media.Probe(ctx, m.SourcePath)
+		if err != nil {
+			return err
+		}
+		layout, box, warn, err := resolveLayout(ctx, d, m.Options, m.SourcePath, info)
+		if err != nil {
+			return err
+		}
+		j.Update(func(mm *job.Manifest) {
+			mm.Layout, mm.Facecam, mm.SrcW, mm.SrcH = layout, box, info.Width, info.Height
+			if warn != "" {
+				mm.Warnings = append(mm.Warnings, warn)
+			}
+		})
+		m = j.Snapshot()
+	}
 	tpl := captions.Find(d.Templates, m.Options.Template)
 	dir, _ := filepath.Abs(j.Dir)
 	if err := fonts.Extract(filepath.Join(filepath.Dir(dir), ".fonts")); err != nil {
@@ -82,14 +103,19 @@ func render(ctx context.Context, j *job.Job, d Deps) error {
 			return err
 		}
 		assRel := fmt.Sprintf("clips/%02d.ass", c.ID)
-		ass := captions.BuildASS(captions.ASSInput{Hook: c.Hook, ClipStart: c.StartS, ClipEnd: c.EndS, Sentences: sents,
-			Template: tpl, HookWindow: window, FontMap: captions.MapFont, DropEmoji: true})
+		in := captions.ASSInput{Hook: c.Hook, ClipStart: c.StartS, ClipEnd: c.EndS, Sentences: sents,
+			Template: tpl, HookWindow: window, FontMap: captions.MapFont, DropEmoji: true}
+		if m.Facecam != nil {
+			in.MarginV = splitCaptionMarginV
+		}
+		ass := captions.BuildASS(in)
 		if err := os.WriteFile(j.Path(assRel), []byte(ass), 0o644); err != nil {
 			return err
 		}
 		out := filepath.Join(dir, filepath.FromSlash(clipFile(c)))
 		err = d.Media.Render(ctx, media.RenderParams{
-			Source: m.SourcePath, Start: c.StartS, End: c.EndS, ASSRel: assRel, FontsDirRel: "../.fonts",
+			Source: m.SourcePath, SrcW: m.SrcW, SrcH: m.SrcH, Facecam: m.Facecam,
+			Start: c.StartS, End: c.EndS, ASSRel: assRel, FontsDirRel: "../.fonts",
 			Vertical: m.Vertical, HasAudio: m.HasAudio, HookAudio: hook, HookWindow: window, Out: out, Dir: dir,
 		})
 		if err != nil {
