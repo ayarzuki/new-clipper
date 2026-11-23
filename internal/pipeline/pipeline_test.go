@@ -453,3 +453,36 @@ func TestSelectClearsOldClipOutputs(t *testing.T) {
 		}
 	}
 }
+
+func TestRenderFallsBackToCenterWhenClipHasNoFace(t *testing.T) {
+	testutil.RequireFFmpeg(t)
+	ctx := context.Background()
+	r := media.NewRunner(nil)
+	src := filepath.Join(t.TempDir(), "noface.mp4")
+	if err := r.SynthFakeSource(ctx, src, 20); err != nil {
+		t.Fatal(err)
+	}
+	// Video-level detection found a facecam, but this clip has no face.
+	j := newJob(t, job.Options{Input: src, Layout: "auto"}, "ingest", "asr", "normalize", "select")
+	j.Update(func(m *job.Manifest) {
+		m.SourcePath, m.HasAudio, m.DurationS = src, true, 20
+		m.Layout, m.SrcW, m.SrcH, m.Facecam = "split", 1280, 720, &media.Box{X: 938, Y: 454, W: 342, H: 266}
+	})
+	writeJSONFile(t, j.Path("transcript.json"), sents)
+	writeJSONFile(t, j.Path("segments.json"), []llm.Clip{{ID: 1, StartS: 2, EndS: 12, Title: "No face"}})
+	d, _, _ := NewDeps(config.Config{}, job.Options{Fake: true}, nil)
+	if err := render(ctx, j, d); err != nil {
+		t.Fatal(err)
+	}
+	ass, _ := os.ReadFile(j.Path("clips/01.ass"))
+	if strings.Contains(string(ass), ",40,40,780,1\n") || !strings.Contains(string(ass), ",40,40,520,1\n") {
+		t.Fatal("a clip without a face must use the center crop and the template caption margin")
+	}
+	if _, err := os.Stat(j.Path("clips/01.track.json")); err != nil {
+		t.Fatal("the per-clip track result must be cached")
+	}
+	out, _ := filepath.Glob(j.Path("clips/01_*.mp4"))
+	if info, _ := r.Probe(ctx, out[0]); info.Width != 1080 || info.Height != 1920 {
+		t.Fatalf("%+v", info)
+	}
+}

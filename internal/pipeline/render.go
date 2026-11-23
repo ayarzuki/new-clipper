@@ -2,12 +2,14 @@ package pipeline
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/ayarzuki/new-clipper/internal/captions"
+	"github.com/ayarzuki/new-clipper/internal/facecam"
 	"github.com/ayarzuki/new-clipper/internal/fonts"
 	"github.com/ayarzuki/new-clipper/internal/job"
 	"github.com/ayarzuki/new-clipper/internal/llm"
@@ -26,6 +28,44 @@ const (
 
 func clipFile(c llm.Clip) string {
 	return fmt.Sprintf("clips/%02d_%s.mp4", c.ID, naming.Slugify(c.Title))
+}
+
+type trackCache struct {
+	Found bool          `json:"found"`
+	Track facecam.Track `json:"track"`
+	Start float64       `json:"start"`
+	End   float64       `json:"end"`
+}
+
+// clipFacecam picks the facecam crop for one clip. A manual --facecam box is
+// used as is. A detected facecam is tracked through the clip (one sample per
+// second, smoothed); a clip with no steady face falls back to the center crop.
+// The track is cached per clip so a resume does not redo it.
+func clipFacecam(ctx context.Context, j *job.Job, d Deps, m job.Manifest, c llm.Clip) (*media.Box, *media.CropExpr, error) {
+	if m.Facecam == nil {
+		return nil, nil, nil
+	}
+	if m.Options.Facecam != "" {
+		return m.Facecam, nil, nil
+	}
+	path := j.Path(fmt.Sprintf("clips/%02d.track.json", c.ID))
+	var tc trackCache
+	if b, err := os.ReadFile(path); err != nil || json.Unmarshal(b, &tc) != nil || tc.Start != c.StartS || tc.End != c.EndS {
+		tr, ok, err := facecam.TrackClip(ctx, d.Media, m.SourcePath, c.StartS, c.EndS-c.StartS, m.SrcW, m.SrcH)
+		if err != nil {
+			return nil, nil, err
+		}
+		tc = trackCache{Found: ok, Track: tr, Start: c.StartS, End: c.EndS}
+		if err := writeJSON(path, tc); err != nil {
+			return nil, nil, err
+		}
+	}
+	if !tc.Found {
+		logf(d, "    clip %d: no steady face in this clip, using the center crop", c.ID)
+		return nil, nil, nil
+	}
+	e := tc.Track.Expr()
+	return nil, &e, nil
 }
 
 // hookCacheKey ties a cached hook voice to the exact text, voice and model,
@@ -103,9 +143,13 @@ func render(ctx context.Context, j *job.Job, d Deps) error {
 			return err
 		}
 		assRel := fmt.Sprintf("clips/%02d.ass", c.ID)
+		box, track, err := clipFacecam(ctx, j, d, m, c)
+		if err != nil {
+			return err
+		}
 		in := captions.ASSInput{Hook: c.Hook, ClipStart: c.StartS, ClipEnd: c.EndS, Sentences: sents,
 			Template: tpl, HookWindow: window, FontMap: captions.MapFont, DropEmoji: true}
-		if m.Facecam != nil {
+		if box != nil || track != nil {
 			in.MarginV = splitCaptionMarginV
 		}
 		ass := captions.BuildASS(in)
@@ -114,7 +158,7 @@ func render(ctx context.Context, j *job.Job, d Deps) error {
 		}
 		out := filepath.Join(dir, filepath.FromSlash(clipFile(c)))
 		err = d.Media.Render(ctx, media.RenderParams{
-			Source: m.SourcePath, SrcW: m.SrcW, SrcH: m.SrcH, Facecam: m.Facecam,
+			Source: m.SourcePath, SrcW: m.SrcW, SrcH: m.SrcH, Facecam: box, FacecamExpr: track,
 			Start: c.StartS, End: c.EndS, ASSRel: assRel, FontsDirRel: "../.fonts",
 			Vertical: m.Vertical, HasAudio: m.HasAudio, HookAudio: hook, HookWindow: window, Out: out, Dir: dir,
 		})

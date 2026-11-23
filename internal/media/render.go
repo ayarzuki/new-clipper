@@ -14,6 +14,13 @@ import (
 // Box is a rectangle in source-video pixels.
 type Box struct{ X, Y, W, H int }
 
+// CropExpr is a facecam crop whose position may change over time: X and Y
+// are ffmpeg expressions of t (seconds since the clip start).
+type CropExpr struct {
+	W, H int
+	X, Y string
+}
+
 // Split layout: gameplay on top, facecam below.
 const (
 	SplitTopH    = 1080
@@ -24,6 +31,7 @@ type RenderParams struct {
 	Source              string
 	SrcW, SrcH          int
 	Facecam             *Box
+	FacecamExpr         *CropExpr
 	Start, End          float64
 	ASSRel, FontsDirRel string
 	Vertical, HasAudio  bool
@@ -53,14 +61,19 @@ func BuildRenderArgs(p RenderParams, threads int) []string {
 		subs += ":fontsdir=" + p.FontsDirRel
 	}
 	var vf, video string
-	split := p.Facecam != nil && !p.Vertical && p.SrcW > 0 && p.SrcH > 0
+	split := (p.Facecam != nil || p.FacecamExpr != nil) && !p.Vertical && p.SrcW > 0 && p.SrcH > 0
 	switch {
 	case split:
 		side := min(p.SrcW, p.SrcH) &^ 1
-		f := p.Facecam
+		face := ""
+		if e := p.FacecamExpr; e != nil {
+			face = fmt.Sprintf("crop=%d:%d:'%s':'%s'", e.W, e.H, e.X, e.Y)
+		} else {
+			face = fmt.Sprintf("crop=%d:%d:%d:%d", p.Facecam.W, p.Facecam.H, p.Facecam.X, p.Facecam.Y)
+		}
 		video = fmt.Sprintf("[0:v]split=2[gt][gf];[gt]crop=%d:%d:%d:%d,scale=1080:%d[top];"+
-			"[gf]crop=%d:%d:%d:%d,scale=1080:%d[bot];[top][bot]vstack=inputs=2,fps=30,%s[v]",
-			side, side, (p.SrcW-side)/2&^1, (p.SrcH-side)/2&^1, SplitTopH, f.W, f.H, f.X, f.Y, SplitBottomH, subs)
+			"[gf]%s,scale=1080:%d[bot];[top][bot]vstack=inputs=2,fps=30,%s[v]",
+			side, side, (p.SrcW-side)/2&^1, (p.SrcH-side)/2&^1, SplitTopH, face, SplitBottomH, subs)
 	case p.Vertical:
 		vf = "scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2,fps=30," + subs
 	default:

@@ -120,3 +120,16 @@ func TestBuildRenderArgsSplitFacecam(t *testing.T) {
 		t.Fatal("a vertical source never uses the split layout")
 	}
 }
+
+func TestBuildRenderArgsTrackedFacecam(t *testing.T) {
+	p := base()
+	p.SrcW, p.SrcH = 1280, 720
+	p.FacecamExpr = &CropExpr{W: 342, H: 266, X: "938+60.000*clip(t-5.000,0,1.000)", Y: "454"}
+	fc := argAfter(BuildRenderArgs(p, 2), "-filter_complex")
+	if !strings.Contains(fc, "[gf]crop=342:266:'938+60.000*clip(t-5.000,0,1.000)':'454',scale=1080:840[bot]") {
+		t.Fatalf("tracked crop missing:\n%s", fc)
+	}
+	if !strings.Contains(fc, "vstack=inputs=2") {
+		t.Fatal("tracked facecam uses the split layout")
+	}
+}

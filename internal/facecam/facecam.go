@@ -48,14 +48,9 @@ func median(v []float64) float64 {
 	return s[len(s)/2]
 }
 
-// Locate picks the face that appears in the same spot in most frames and
-// returns a crop box around it with the bottom panel's aspect ratio.
-func Locate(frames [][]Detection, frameW, frameH int) (Box, bool) {
-	if len(frames) < minFrames {
-		return Box{}, false
-	}
-	need := max(minFrames, int(math.Ceil(needFraction*float64(len(frames)))))
-	var bestX, bestY, bestS []float64
+// dominant returns the positions of the face that appears in the same spot
+// (within half a face) in the most frames.
+func dominant(frames [][]Detection) (bestX, bestY, bestS []float64) {
 	for _, fr := range frames {
 		for _, cand := range fr {
 			if cand.Q < minQuality {
@@ -80,22 +75,44 @@ func Locate(frames [][]Detection, frameW, frameH int) (Box, bool) {
 			}
 		}
 	}
-	if len(bestX) < need {
-		return Box{}, false
-	}
-	cx, cy, s := median(bestX), median(bestY), median(bestS)
-	w := boxFaces * s
-	h := w / PanelAspect
+	return bestX, bestY, bestS
+}
+
+// boxSize is the crop size for a face: head and shoulders, panel aspect,
+// never larger than the frame.
+func boxSize(face float64, frameW, frameH int) (w, h float64) {
+	w = boxFaces * face
+	h = w / PanelAspect
 	if w > float64(frameW) {
 		w, h = float64(frameW), float64(frameW)/PanelAspect
 	}
 	if h > float64(frameH) {
 		h, w = float64(frameH), float64(frameH)*PanelAspect
 	}
+	return w, h
+}
+
+// boxAt places a w x h crop around a face centre, inside the frame, on even pixels.
+func boxAt(cx, cy, w, h float64, frameW, frameH int) (int, int) {
 	x := math.Min(math.Max(cx-w/2, 0), float64(frameW)-w)
 	y := math.Min(math.Max(cy-faceRow*h, 0), float64(frameH)-h)
-	b := Box{X: int(x) &^ 1, Y: int(y) &^ 1, W: int(w) &^ 1, H: int(h) &^ 1}
-	return b, true
+	return int(x) &^ 1, int(y) &^ 1
+}
+
+// Locate picks the face that appears in the same spot in most frames and
+// returns a crop box around it with the bottom panel's aspect ratio.
+func Locate(frames [][]Detection, frameW, frameH int) (Box, bool) {
+	if len(frames) < minFrames {
+		return Box{}, false
+	}
+	need := max(minFrames, int(math.Ceil(needFraction*float64(len(frames)))))
+	xs, ys, ss := dominant(frames)
+	if len(xs) < need {
+		return Box{}, false
+	}
+	w, h := boxSize(median(ss), frameW, frameH)
+	x, y := boxAt(median(xs), median(ys), w, h, frameW, frameH)
+	return Box{X: x, Y: y, W: int(w) &^ 1, H: int(h) &^ 1}, true
 }
 
 //go:embed facefinder
@@ -122,6 +139,15 @@ func Detect(ctx context.Context, r media.Runner, video string, duration float64,
 	h := int(math.Round(float64(w)*float64(srcH)/float64(srcW))) &^ 1
 	scale := float64(srcW) / float64(w)
 	var frames [][]Detection
+	scaleFrame := func(pix []byte) []Detection {
+		params := pigo.CascadeParams{MinSize: 20, MaxSize: h, ShiftFactor: 0.1, ScaleFactor: 1.1,
+			ImageParams: pigo.ImageParams{Pixels: pix, Rows: h, Cols: w, Dim: w}}
+		var fr []Detection
+		for _, d := range cls.ClusterDetections(cls.RunCascade(params, 0.0), 0.2) {
+			fr = append(fr, Detection{X: float64(d.Col) * scale, Y: float64(d.Row) * scale, Size: float64(d.Scale) * scale, Q: d.Q})
+		}
+		return fr
+	}
 	for i := 0; i < samples; i++ {
 		t := duration * (0.05 + 0.9*float64(i)/float64(samples-1))
 		pix, err := r.GrayFrame(ctx, video, t, w, h)
@@ -131,13 +157,7 @@ func Detect(ctx context.Context, r media.Runner, video string, duration float64,
 			}
 			continue
 		}
-		params := pigo.CascadeParams{MinSize: 20, MaxSize: h, ShiftFactor: 0.1, ScaleFactor: 1.1,
-			ImageParams: pigo.ImageParams{Pixels: pix, Rows: h, Cols: w, Dim: w}}
-		var fr []Detection
-		for _, d := range cls.ClusterDetections(cls.RunCascade(params, 0.0), 0.2) {
-			fr = append(fr, Detection{X: float64(d.Col) * scale, Y: float64(d.Row) * scale, Size: float64(d.Scale) * scale, Q: d.Q})
-		}
-		frames = append(frames, fr)
+		frames = append(frames, scaleFrame(pix))
 	}
 	box, ok := Locate(frames, srcW, srcH)
 	return box, ok, nil
