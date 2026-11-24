@@ -147,7 +147,11 @@ func render(ctx context.Context, j *job.Job, d Deps) error {
 		if err != nil {
 			return err
 		}
-		in := captions.ASSInput{Hook: c.Hook, ClipStart: c.StartS, ClipEnd: c.EndS, Sentences: sents,
+		clipSents, err := captionSentences(ctx, j, d, m, c, sents)
+		if err != nil {
+			return err
+		}
+		in := captions.ASSInput{Hook: c.Hook, ClipStart: c.StartS, ClipEnd: c.EndS, Sentences: clipSents,
 			Template: tpl, HookWindow: window, FontMap: captions.MapFont, DropEmoji: true}
 		if box != nil || track != nil {
 			in.MarginV = splitCaptionMarginV
@@ -168,7 +172,7 @@ func render(ctx context.Context, j *job.Job, d Deps) error {
 		if err := d.Media.Poster(ctx, out, filepath.Join(dir, "clips", fmt.Sprintf("%02d_poster.jpg", c.ID))); err != nil {
 			return err
 		}
-		srt := captions.BuildSRT(sents, c.StartS, c.EndS)
+		srt := captions.BuildSRT(clipSents, c.StartS, c.EndS)
 		if err := os.WriteFile(j.Path(fmt.Sprintf("clips/%02d.srt", c.ID)), []byte(srt), 0o644); err != nil {
 			return err
 		}

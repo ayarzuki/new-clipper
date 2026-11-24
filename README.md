@@ -35,6 +35,8 @@ new-clipper run --fake demo                 # offline test, no keys
 
 Streams with a facecam are detected automatically (a face that stays in one place across the video, found with the pure-Go `pigo` detector). Their clips use a split layout: gameplay 1080×1080 on top, facecam 1080×840 below, captions on the seam. Within each clip the facecam crop follows the face: it is sampled every second, smoothed, and small moves are ignored, so the crop pans gently instead of jittering. A clip in which the face is absent falls back to the center crop. Use `--layout center` to turn this off, or `--facecam x,y,w,h` to set the box by hand.
 
+Captions are made from the transcript: the ASR gives every word with its time, words are grouped into sentences, and each clip gets an ASS subtitle file (3 words per line, the spoken word highlighted) that ffmpeg burns in, plus a plain `.srt`. A stream has one audio track for both the streamer's microphone and the game, so the ASR also hears game characters. For streams (`--captions auto` with the split layout, or `--captions streamer`) DeepSeek reads each clip's lines once and drops the ones that are not the streamer; the answer is cached in `clips/NN.speech.json`. `--captions all` keeps everything.
+
 Each command prints one JSON object on stdout. Exit codes: 0 ok, 1 internal, 2 bad input, 3 config, 4 provider, 5 media, 6 busy, 7 still running, 8 no speech.
 
 ## Web UI

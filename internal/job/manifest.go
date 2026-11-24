@@ -23,6 +23,8 @@ type Options struct {
 	// Layout is auto, split (gameplay top, facecam bottom) or center.
 	Layout  string `json:"layout,omitempty"`
 	Facecam string `json:"facecam,omitempty"`
+	// Captions is auto, streamer (drop game and video voices) or all.
+	Captions string `json:"captions,omitempty"`
 }
 
 type Progress struct {

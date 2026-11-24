@@ -29,9 +29,11 @@ type Synth interface {
 }
 
 type Deps struct {
-	Media     media.Runner
-	ASR       asr.Provider
-	LLM       Selector
+	Media media.Runner
+	ASR   asr.Provider
+	LLM   Selector
+	// Speech, when set, keeps game and video voices out of a stream's captions.
+	Speech    SpeechLabeler
 	TTS       Synth
 	HookVoice bool
 	// VoiceKey identifies the voice and model; it keys the hook audio cache.
@@ -128,7 +130,8 @@ func NewDeps(cfg config.Config, opts job.Options, log io.Writer) (Deps, []string
 	if cfg.DeepSeekAPIKey == "" {
 		return Deps{}, nil, missingKey("DEEPSEEK_API_KEY", "clip selection")
 	}
-	d.LLM = llm.DeepSeek{APIKey: cfg.DeepSeekAPIKey, Model: cfg.DeepSeekModel, BaseURL: cfg.DeepSeekBaseURL}
+	ds := llm.DeepSeek{APIKey: cfg.DeepSeekAPIKey, Model: cfg.DeepSeekModel, BaseURL: cfg.DeepSeekBaseURL}
+	d.LLM, d.Speech = ds, ds
 	if hook {
 		voice := opts.VoiceID
 		if voice == "" {

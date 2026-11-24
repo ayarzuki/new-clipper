@@ -382,6 +382,18 @@ func TestSplitLayoutWithManualFacecam(t *testing.T) {
 	if !strings.Contains(string(ass), ",40,40,780,1\n") {
 		t.Fatal("split layout must put captions on the seam (MarginV 780)")
 	}
+	if !strings.Contains(string(ass), "Two.") {
+		t.Fatal("without a speaker labeller every line is captioned")
+	}
+	d.Speech = &stubSpeech{other: []int{0}, ok: true}
+	if err := render(ctx, j, d); err != nil {
+		t.Fatal(err)
+	}
+	ass, _ = os.ReadFile(j.Path("clips/01.ass"))
+	srt, _ := os.ReadFile(j.Path("clips/01.srt"))
+	if strings.Contains(string(ass), "Two.") || strings.Contains(string(srt), "Two.") {
+		t.Fatalf("a line the labeller marks as not the streamer must leave the captions:\n%s", srt)
+	}
 }
 
 func TestLayoutCenterAndFakeSkipDetection(t *testing.T) {

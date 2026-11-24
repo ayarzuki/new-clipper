@@ -381,7 +381,7 @@ func TestLayoutFlags(t *testing.T) {
 	if j.M.Options.Layout != "split" || j.M.Options.Facecam != "0.7,0.6,0.3,0.4" {
 		t.Fatalf("%+v", j.M.Options)
 	}
-	for _, bad := range [][]string{{"--layout", "diagonal"}, {"--facecam", "1,2,3"}} {
+	for _, bad := range [][]string{{"--layout", "diagonal"}, {"--facecam", "1,2,3"}, {"--captions", "everyone"}} {
 		args := append([]string{"start", "--fake", "bad", "--work-dir", t.TempDir()}, bad...)
 		if code, m, _ := runMain(t, args...); code != 2 || errCode(m) != "bad_input" {
 			t.Fatalf("%v: code=%d %v", bad, code, m)
@@ -412,5 +412,32 @@ func TestMaxClipsRangeAndResumeOverride(t *testing.T) {
 	}
 	if code, m, _ := runMain(t, "resume", "mc", "--max-clips", "99", "--work-dir", work); code != 2 || errCode(m) != "bad_input" {
 		t.Fatalf("resume range check: code=%d %v", code, m)
+	}
+}
+
+func TestCaptionsFlag(t *testing.T) {
+	fs := newFlags("run")
+	if f := addRunFlags(fs, config.FromEnv()); f.captions != "auto" {
+		t.Fatalf("default captions %q", f.captions)
+	}
+	work := t.TempDir()
+	got := stubSpawn(t)
+	if code, m, _ := runMain(t, "start", "--fake", "cap", "--captions", "streamer", "--work-dir", work); code != 0 {
+		t.Fatalf("code=%d %v", code, m)
+	}
+	if j, _ := job.Open(work, "cap"); j.M.Options.Captions != "streamer" {
+		t.Fatalf("%+v", j.M.Options)
+	}
+	work = t.TempDir()
+	j, _ := job.Create(work, "cap", job.Options{Input: "cap", Fake: true, MaxClips: 10}, time.Now())
+	j.Update(func(m *job.Manifest) { m.Status = "done" })
+	if code, m, _ := runMain(t, "resume", "cap", "--from-stage", "render", "--captions", "all", "--detach", "--work-dir", work); code != 0 || (*got)[2] != "render" {
+		t.Fatalf("code=%d %v spawn %v", code, m, *got)
+	}
+	if j2, _ := job.Open(work, "cap"); j2.M.Options.Captions != "all" {
+		t.Fatalf("resume --captions must update the job: %q", j2.M.Options.Captions)
+	}
+	if code, m, _ := runMain(t, "resume", "cap", "--captions", "nobody", "--work-dir", work); code != 2 || errCode(m) != "bad_input" {
+		t.Fatalf("resume captions check: code=%d %v", code, m)
 	}
 }

@@ -66,6 +66,9 @@ func prepare(e env, args []string, name string) (*prepared, error) {
 	default:
 		return nil, apperr.New(apperr.BadInput, "--layout must be auto, split or center (got %q)", f.layout)
 	}
+	if err := validCaptions(f.captions); err != nil {
+		return nil, err
+	}
 	if f.facecam != "" {
 		if err := facecam.ValidSyntax(f.facecam); err != nil {
 			return nil, err
@@ -85,7 +88,7 @@ func prepare(e env, args []string, name string) (*prepared, error) {
 		id = idFor(input, f.fake, now)
 	}
 	opts := job.Options{Input: input, Fake: f.fake, ASR: f.asr, Lang: f.lang, Template: f.template, TargetLen: f.targetLen,
-		MaxClips: f.maxClips, HookVoice: f.hookVoice, VoiceID: f.voice, Cookies: f.cookie, Layout: f.layout, Facecam: f.facecam}
+		MaxClips: f.maxClips, HookVoice: f.hookVoice, VoiceID: f.voice, Cookies: f.cookie, Layout: f.layout, Facecam: f.facecam, Captions: f.captions}
 	existing, oerr := job.Open(workDir, id)
 	if oerr == nil {
 		opts = existing.Snapshot().Options
@@ -175,6 +178,7 @@ func openJob(e env, args []string, name string) (*job.Job, string, *flagSetExtra
 	fs.DurationVar(&x.timeout, "timeout", 300*time.Second, "")
 	fs.BoolVar(&x.detach, "detach", false, "")
 	fs.IntVar(&x.maxClips, "max-clips", 0, "")
+	fs.StringVar(&x.captions, "captions", "", "")
 	pos, err := ParseInterspersed(fs, args)
 	if err != nil {
 		return nil, "", nil, err
@@ -192,6 +196,15 @@ type flagSetExtras struct {
 	timeout   time.Duration
 	detach    bool
 	maxClips  int
+	captions  string
+}
+
+func validCaptions(v string) error {
+	switch v {
+	case "auto", "streamer", "all":
+		return nil
+	}
+	return apperr.New(apperr.BadInput, "--captions must be auto, streamer or all (got %q)", v)
 }
 
 func cmdResume(e env, args []string) int {
@@ -205,6 +218,11 @@ func cmdResume(e env, args []string) int {
 			return e.fail(id, apperr.New(apperr.BadInput, "--max-clips must be between 1 and %d (got %d)", maxClipsLimit, x.maxClips))
 		}
 	}
+	if x.captions != "" {
+		if err := validCaptions(x.captions); err != nil {
+			return e.fail(id, err)
+		}
+	}
 	token := os.Getenv(worker.TokenEnv)
 	if token == "" {
 		token = job.NewToken()
@@ -214,6 +232,9 @@ func cmdResume(e env, args []string) int {
 	}
 	if x.maxClips != 0 {
 		j.Update(func(m *job.Manifest) { m.Options.MaxClips = x.maxClips })
+	}
+	if x.captions != "" {
+		j.Update(func(m *job.Manifest) { m.Options.Captions = x.captions })
 	}
 	d, warnings, err := pipeline.NewDeps(e.cfg, j.Snapshot().Options, e.stderr)
 	if err != nil {

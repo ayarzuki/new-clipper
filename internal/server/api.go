@@ -261,7 +261,7 @@ func (s *server) postJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	opts := job.Options{Input: input, Fake: mode == "fake", ASR: "auto", Lang: lang, Template: "karaoke-classic",
-		TargetLen: targetLen, MaxClips: num(body, "max_clips", 10), HookVoice: "auto", Layout: "auto"}
+		TargetLen: targetLen, MaxClips: num(body, "max_clips", 10), HookVoice: "auto", Layout: "auto", Captions: "auto"}
 	j, err := job.Create(s.work, id, opts, time.Now())
 	if err != nil {
 		job.ReleaseSlot(s.work, id, token)
