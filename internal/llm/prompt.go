@@ -8,12 +8,13 @@ import (
 	"github.com/ayarzuki/new-clipper/internal/transcript"
 )
 
-// basePrompt is ai-clipper's prompt contract, verbatim.
+// basePrompt is ai-clipper's prompt contract; the clip count and the
+// spread across the video are appended by BuildPrompt.
 const basePrompt = "You are a short-form video editor. Given a timestamped transcript, select the best " +
 	"self-contained moments for vertical shorts. Return strict JSON: " +
 	"{\"clips\":[{\"start\":\"HH:MM:SS.mmm\",\"end\":\"HH:MM:SS.mmm\",\"title\":str,\"hook\":str (≤7 words, shown first 3s),\"caption\":str (post caption),\"hashtags\":[str],\"virality_score\":int 0-100,\"reason\":str}]}. " +
 	"Rules: duration 20–59 s (hard max 180 s); cut on sentence boundaries only, add 0.2 s padding; " +
-	"each clip must work without context (setup → payoff); no overlaps; return 6–12 clips ordered by virality_score."
+	"each clip must work without context (setup → payoff); no overlaps; "
 
 const jsonExample = `{"clips":[{"start":"00:01:02.500","end":"00:01:47.000","title":"...","hook":"...","caption":"...","hashtags":["#tag"],"virality_score":87,"reason":"..."}]}`
 
@@ -34,8 +35,14 @@ func BuildPrompt(s []transcript.Sentence, o SelectOptions) (system, user string)
 	if target <= 0 {
 		target = 45
 	}
-	system = fmt.Sprintf("%s Target clip length about %ds. Write title, hook, caption and hashtags in %s. Return json only, like: %s",
-		basePrompt, target, langPhrase(o.Lang), jsonExample)
+	count := o.MaxClips
+	if count <= 0 {
+		count = 10
+	}
+	system = fmt.Sprintf("%sreturn %d clips (fewer only if the video truly has fewer good moments), ordered by virality_score. "+
+		"Spread the clips across the whole video, from the beginning to the end, not only the first part. "+
+		"Target clip length about %ds. Write title, hook, caption and hashtags in %s. Return json only, like: %s",
+		basePrompt, count, target, langPhrase(o.Lang), jsonExample)
 	var lines []string
 	for _, x := range s {
 		text := strings.TrimSpace(x.Text)

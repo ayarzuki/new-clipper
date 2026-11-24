@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/ayarzuki/new-clipper/internal/apperr"
+	"github.com/ayarzuki/new-clipper/internal/asr"
+	"github.com/ayarzuki/new-clipper/internal/config"
 )
 
 type check struct {
@@ -107,9 +109,24 @@ func cmdDoctor(e env, args []string) int {
 		checks = append(checks, c)
 	}
 	for _, k := range []string{"FISH_API_KEY", "GROQ_API_KEY", "DEEPSEEK_API_KEY", "FISH_VOICE_ID"} {
-		set := os.Getenv(k) != ""
-		checks = append(checks, check{Name: "key:" + k, OK: set, Detail: map[bool]string{true: "set", false: "missing"}[set]})
+		v := os.Getenv(k)
+		c := check{Name: "key:" + k, OK: v != "" && !config.IsPlaceholder(v), Detail: "missing"}
+		switch {
+		case c.OK:
+			c.Detail = "set"
+		case v != "":
+			c.Detail = "placeholder value from .env.example, not a real key"
+		}
+		checks = append(checks, c)
 	}
+	lw := check{Name: "local-whisper", Detail: "used when no FISH_API_KEY/GROQ_API_KEY is set"}
+	if backend, cli, err := asr.DetectBackend(e.cfg.WhisperCLI, "ffmpeg"); err == nil {
+		lw.OK = true
+		lw.Detail = map[string]string{"cli": "whisper-cli at " + cli, "ffmpeg": "ffmpeg whisper filter"}[backend] + ", model " + e.cfg.WhisperModel
+	} else {
+		lw.Detail = apperr.As(err).Message
+	}
+	checks = append(checks, lw)
 	if !*offline {
 		for _, h := range []string{"api.fish.audio", "api.groq.com", "api.deepseek.com"} {
 			checks = append(checks, netCheck(h))

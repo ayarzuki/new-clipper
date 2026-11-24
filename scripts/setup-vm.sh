@@ -32,7 +32,28 @@ else
   chmod +x "$BIN/yt-dlp"
 fi
 
-case ":$PATH:" in *":$BIN:"*) ;; esac
+# Local Whisper (no-key fallback): whisper.cpp's prebuilt whisper-cli.
+# Override the release with WHISPER_CPP_TAG. The model downloads on first use.
+WHISPER_CPP_TAG="${WHISPER_CPP_TAG:-b5907}"
+WDIR="${HOME}/.local/lib/whisper.cpp"
+if command -v whisper-cli >/dev/null; then
+  echo "whisper-cli already installed"
+else
+  echo "installing whisper-cli (whisper.cpp ${WHISPER_CPP_TAG}) into $WDIR"
+  tmp="$(mktemp -d)"
+  curl -fsSL -o "$tmp/w.tar.gz" "https://github.com/ggml-org/whisper.cpp/releases/download/${WHISPER_CPP_TAG}/whisper-bin-ubuntu-x64.tar.gz"
+  mkdir -p "$WDIR" && tar -xzf "$tmp/w.tar.gz" -C "$tmp"
+  cp -a "$tmp"/whisper-bin-ubuntu-x64/. "$WDIR/"
+  rm -rf "$tmp"
+  # Wrapper so whisper-cli finds its bundled shared libraries.
+  cat > "$BIN/whisper-cli" <<WRAP
+#!/usr/bin/env bash
+export LD_LIBRARY_PATH="$WDIR\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
+exec "$WDIR/whisper-cli" "\$@"
+WRAP
+  chmod +x "$BIN/whisper-cli"
+fi
+
 echo "make sure $BIN is on PATH (e.g. add 'export PATH=\"$BIN:\$PATH\"' to ~/.bashrc)"
 if command -v new-clipper >/dev/null; then
   new-clipper doctor --offline

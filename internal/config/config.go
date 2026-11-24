@@ -12,6 +12,8 @@ type Config struct {
 	FishTTSModel, FishASRModel, DeepSeekModel, YtdlpCookies      string
 	Port                                                         int
 	FishBaseURL, GroqBaseURL, DeepSeekBaseURL                    string
+	// Local Whisper fallback, used when neither a Fish nor a Groq key is set.
+	WhisperModel, ModelsDir, ModelsBaseURL, WhisperCLI string
 }
 
 // LoadDotEnv sets variables from KEY=VALUE files without overriding the real environment.
@@ -41,6 +43,20 @@ func LoadDotEnv(paths ...string) {
 	}
 }
 
+// IsPlaceholder reports values copied from .env.example that are not real keys.
+func IsPlaceholder(v string) bool {
+	v = strings.ToLower(strings.TrimSpace(v))
+	return v != "" && (strings.Contains(v, "replace_me") || v == "changeme" || strings.HasPrefix(v, "your_"))
+}
+
+// key reads a secret, treating placeholder values as unset.
+func key(name string) string {
+	if v := os.Getenv(name); !IsPlaceholder(v) {
+		return v
+	}
+	return ""
+}
+
 func env(k, def string) string {
 	if v := os.Getenv(k); v != "" {
 		return v
@@ -55,10 +71,10 @@ func FromEnv() Config {
 	}
 	return Config{
 		WorkDir:         env("CLIPPER_WORK_DIR", "work"),
-		FishAPIKey:      os.Getenv("FISH_API_KEY"),
-		GroqAPIKey:      os.Getenv("GROQ_API_KEY"),
-		DeepSeekAPIKey:  os.Getenv("DEEPSEEK_API_KEY"),
-		FishVoiceID:     os.Getenv("FISH_VOICE_ID"),
+		FishAPIKey:      key("FISH_API_KEY"),
+		GroqAPIKey:      key("GROQ_API_KEY"),
+		DeepSeekAPIKey:  key("DEEPSEEK_API_KEY"),
+		FishVoiceID:     key("FISH_VOICE_ID"),
 		FishTTSModel:    env("FISH_TTS_MODEL", "s2.1-pro"),
 		FishASRModel:    env("FISH_ASR_MODEL", "transcribe-1-pro"),
 		DeepSeekModel:   env("DEEPSEEK_MODEL", "deepseek-flash"),
@@ -67,5 +83,9 @@ func FromEnv() Config {
 		FishBaseURL:     "https://api.fish.audio",
 		GroqBaseURL:     "https://api.groq.com",
 		DeepSeekBaseURL: "https://api.deepseek.com",
+		WhisperModel:    env("WHISPER_MODEL", "small-q5_1"),
+		ModelsDir:       env("CLIPPER_MODELS_DIR", "models"),
+		ModelsBaseURL:   "https://huggingface.co/ggerganov/whisper.cpp/resolve/main",
+		WhisperCLI:      os.Getenv("WHISPER_CLI"),
 	}
 }

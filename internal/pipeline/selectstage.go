@@ -2,6 +2,8 @@ package pipeline
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 
 	"github.com/ayarzuki/new-clipper/internal/apperr"
 	"github.com/ayarzuki/new-clipper/internal/job"
@@ -35,5 +37,18 @@ func selectStage(ctx context.Context, j *job.Job, d Deps) error {
 			return e
 		}
 	}
+	clearClipOutputs(j)
 	return writeJSON(j.Path("segments.json"), clips)
+}
+
+// clearClipOutputs removes rendered files from an earlier selection so the
+// clips folder never mixes old and new clips. Hook voices stay: their cache
+// is keyed by text, voice and model.
+func clearClipOutputs(j *job.Job) {
+	for _, pattern := range []string{"*.mp4", "*.ass", "*.srt", "*_poster.jpg", "*.track.json", "*.speech.json"} {
+		matches, _ := filepath.Glob(filepath.Join(j.Dir, "clips", pattern))
+		for _, f := range matches {
+			os.Remove(f)
+		}
+	}
 }

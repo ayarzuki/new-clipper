@@ -214,7 +214,7 @@ func TestPostJobsInjectionInert(t *testing.T) {
 		t.Fatalf("%d %v", code, m)
 	}
 	j, _ := job.Open(work, m["job_id"].(string))
-	if j.M.Options.Input != "x; echo pwned > pwned.txt" || j.M.Options.Fake || j.M.Options.ASR != "fish" || j.M.Options.Lang != "en" {
+	if j.M.Options.Input != "x; echo pwned > pwned.txt" || j.M.Options.Fake || j.M.Options.ASR != "auto" || j.M.Options.Lang != "en" {
 		t.Fatalf("%+v", j.M.Options)
 	}
 }

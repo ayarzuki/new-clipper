@@ -7,7 +7,9 @@ import (
 	"strings"
 
 	"github.com/ayarzuki/new-clipper/internal/apperr"
+	"github.com/ayarzuki/new-clipper/internal/facecam"
 	"github.com/ayarzuki/new-clipper/internal/job"
+	"github.com/ayarzuki/new-clipper/internal/media"
 	"github.com/ayarzuki/new-clipper/internal/timecode"
 )
 
@@ -49,8 +51,50 @@ func ingest(ctx context.Context, j *job.Job, d Deps) error {
 			return err
 		}
 	}
+	layout, box, warn, err := resolveLayout(ctx, d, o, src, info)
+	if err != nil {
+		return err
+	}
+	if box != nil {
+		logf(d, "    layout: split (facecam %d,%d %dx%d)", box.X, box.Y, box.W, box.H)
+	} else {
+		logf(d, "    layout: %s", layout)
+	}
 	return j.Update(func(m *job.Manifest) {
 		m.SourcePath, m.DurationS = src, timecode.Round2(info.DurationS)
 		m.Vertical, m.HasAudio = info.Vertical(), info.HasAudio()
+		m.Layout, m.Facecam, m.SrcW, m.SrcH = layout, box, info.Width, info.Height
+		if warn != "" {
+			m.Warnings = append(m.Warnings, warn)
+		}
 	})
+}
+
+// resolveLayout decides between the split layout (gameplay on top, facecam
+// below) and the center crop. A manual --facecam wins; otherwise a static
+// face is searched for (skipped for fake sources, which have none).
+func resolveLayout(ctx context.Context, d Deps, o job.Options, src string, info media.ProbeInfo) (string, *media.Box, string, error) {
+	if o.Layout == "center" || info.Vertical() {
+		return "center", nil, "", nil
+	}
+	if o.Facecam != "" {
+		b, err := facecam.ParseBox(o.Facecam, info.Width, info.Height)
+		if err != nil {
+			return "", nil, "", err
+		}
+		return "split", &b, "", nil
+	}
+	if !o.Fake {
+		b, ok, err := facecam.Detect(ctx, d.Media, src, info.DurationS, info.Width, info.Height)
+		if err != nil {
+			return "", nil, "", err
+		}
+		if ok {
+			return "split", &b, "", nil
+		}
+	}
+	if o.Layout == "split" {
+		return "center", nil, "split layout requested but no facecam found; using the center crop (pass --facecam x,y,w,h)", nil
+	}
+	return "center", nil, "", nil
 }

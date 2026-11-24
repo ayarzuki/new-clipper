@@ -108,8 +108,12 @@ func TestRunMissingKeyIsConfig(t *testing.T) {
 	f := filepath.Join(t.TempDir(), "talk.mp4")
 	os.WriteFile(f, []byte("x"), 0o644)
 	code, m, _ := runMain(t, "run", f, "--work-dir", t.TempDir())
-	if code != 3 || errCode(m) != "config" || !strings.Contains(m["error"].(map[string]any)["message"].(string), "FISH_API_KEY") {
-		t.Fatalf("code=%d %v", code, m)
+	if code != 3 || errCode(m) != "config" || !strings.Contains(m["error"].(map[string]any)["message"].(string), "DEEPSEEK_API_KEY") {
+		t.Fatalf("auto ASR falls back to local Whisper, so DeepSeek is the first required key: code=%d %v", code, m)
+	}
+	code, m, _ = runMain(t, "run", f, "--asr", "fish", "--work-dir", t.TempDir())
+	if code != 3 || !strings.Contains(m["error"].(map[string]any)["message"].(string), "FISH_API_KEY") {
+		t.Fatalf("--asr fish must require FISH_API_KEY: code=%d %v", code, m)
 	}
 }
 
@@ -355,5 +359,85 @@ func TestResumeUsesWorkerToken(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(work, ".active")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("slot must be released")
+	}
+}
+
+func TestRunDefaultASRIsAuto(t *testing.T) {
+	fs := newFlags("run")
+	f := addRunFlags(fs, config.FromEnv())
+	if f.asr != "auto" {
+		t.Fatalf("default --asr = %q, want auto", f.asr)
+	}
+}
+
+func TestLayoutFlags(t *testing.T) {
+	work := t.TempDir()
+	got := stubSpawn(t)
+	code, m, _ := runMain(t, "start", "--fake", "lay", "--layout", "split", "--facecam", "0.7,0.6,0.3,0.4", "--work-dir", work)
+	if code != 0 || (*got)[0] != "lay" {
+		t.Fatalf("code=%d %v", code, m)
+	}
+	j, _ := job.Open(work, "lay")
+	if j.M.Options.Layout != "split" || j.M.Options.Facecam != "0.7,0.6,0.3,0.4" {
+		t.Fatalf("%+v", j.M.Options)
+	}
+	for _, bad := range [][]string{{"--layout", "diagonal"}, {"--facecam", "1,2,3"}, {"--captions", "everyone"}} {
+		args := append([]string{"start", "--fake", "bad", "--work-dir", t.TempDir()}, bad...)
+		if code, m, _ := runMain(t, args...); code != 2 || errCode(m) != "bad_input" {
+			t.Fatalf("%v: code=%d %v", bad, code, m)
+		}
+	}
+	fs := newFlags("run")
+	if f := addRunFlags(fs, config.FromEnv()); f.layout != "auto" {
+		t.Fatalf("default layout %q", f.layout)
+	}
+}
+
+func TestMaxClipsRangeAndResumeOverride(t *testing.T) {
+	for _, n := range []string{"0", "51"} {
+		if code, m, _ := runMain(t, "start", "--fake", "n"+n, "--max-clips", n, "--work-dir", t.TempDir()); code != 2 || errCode(m) != "bad_input" {
+			t.Fatalf("--max-clips %s: code=%d %v", n, code, m)
+		}
+	}
+	work := t.TempDir()
+	got := stubSpawn(t)
+	j, _ := job.Create(work, "mc", job.Options{Input: "mc", Fake: true, MaxClips: 10}, time.Now())
+	j.Update(func(m *job.Manifest) { m.Status = "done" })
+	code, m, _ := runMain(t, "resume", "mc", "--from-stage", "select", "--max-clips", "20", "--detach", "--work-dir", work)
+	if code != 0 || (*got)[2] != "select" {
+		t.Fatalf("code=%d %v spawn %v", code, m, *got)
+	}
+	if j2, _ := job.Open(work, "mc"); j2.M.Options.MaxClips != 20 {
+		t.Fatalf("resume --max-clips must update the job: %d", j2.M.Options.MaxClips)
+	}
+	if code, m, _ := runMain(t, "resume", "mc", "--max-clips", "99", "--work-dir", work); code != 2 || errCode(m) != "bad_input" {
+		t.Fatalf("resume range check: code=%d %v", code, m)
+	}
+}
+
+func TestCaptionsFlag(t *testing.T) {
+	fs := newFlags("run")
+	if f := addRunFlags(fs, config.FromEnv()); f.captions != "auto" {
+		t.Fatalf("default captions %q", f.captions)
+	}
+	work := t.TempDir()
+	got := stubSpawn(t)
+	if code, m, _ := runMain(t, "start", "--fake", "cap", "--captions", "streamer", "--work-dir", work); code != 0 {
+		t.Fatalf("code=%d %v", code, m)
+	}
+	if j, _ := job.Open(work, "cap"); j.M.Options.Captions != "streamer" {
+		t.Fatalf("%+v", j.M.Options)
+	}
+	work = t.TempDir()
+	j, _ := job.Create(work, "cap", job.Options{Input: "cap", Fake: true, MaxClips: 10}, time.Now())
+	j.Update(func(m *job.Manifest) { m.Status = "done" })
+	if code, m, _ := runMain(t, "resume", "cap", "--from-stage", "render", "--captions", "all", "--detach", "--work-dir", work); code != 0 || (*got)[2] != "render" {
+		t.Fatalf("code=%d %v spawn %v", code, m, *got)
+	}
+	if j2, _ := job.Open(work, "cap"); j2.M.Options.Captions != "all" {
+		t.Fatalf("resume --captions must update the job: %q", j2.M.Options.Captions)
+	}
+	if code, m, _ := runMain(t, "resume", "cap", "--captions", "nobody", "--work-dir", work); code != 2 || errCode(m) != "bad_input" {
+		t.Fatalf("resume captions check: code=%d %v", code, m)
 	}
 }

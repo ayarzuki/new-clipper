@@ -223,8 +223,9 @@ func TestHeartbeat(t *testing.T) {
 	j.StartHeartbeat(ctx, 10*time.Millisecond, nil)
 	time.Sleep(50 * time.Millisecond)
 	cancel()
-	j2, _ := Open(dir, "j1")
-	if j2.M.PID != os.Getpid() || j2.M.Heartbeat == "" {
+	time.Sleep(30 * time.Millisecond) // let the heartbeat goroutine finish its last write before TempDir cleanup
+	j2, err := Open(dir, "j1")
+	if err != nil || j2.M.PID != os.Getpid() || j2.M.Heartbeat == "" {
 		t.Fatalf("%+v", j2.M)
 	}
 }
@@ -314,5 +315,27 @@ func TestReleaseSlotRequiresToken(t *testing.T) {
 	ReleaseSlot(dir, "x", "t1")
 	if _, err := os.Stat(filepath.Join(dir, ".active")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("the token holder must release the slot")
+	}
+}
+
+func TestOpenWhileAnotherWriterRenames(t *testing.T) {
+	dir := t.TempDir()
+	j, _ := Create(dir, "busy", Options{}, t0)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := 0; i < 300; i++ {
+			j.Update(func(m *Manifest) { m.ClipCount = i })
+		}
+	}()
+	fails := 0
+	for i := 0; i < 300; i++ {
+		if _, err := Open(dir, "busy"); err != nil {
+			fails++
+		}
+	}
+	<-done
+	if fails != 0 {
+		t.Fatalf("%d of 300 reads failed while a writer was renaming the manifest", fails)
 	}
 }

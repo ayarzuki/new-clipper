@@ -208,6 +208,42 @@ func (r Runner) SynthTone(ctx context.Context, dst string, seconds float64) erro
 		"-c:a", "libmp3lame", "-b:a", "128k", dst)
 }
 
+// GrayFrame returns one w x h 8-bit grayscale frame at t seconds.
+func (r Runner) GrayFrame(ctx context.Context, path string, t float64, w, h int) ([]byte, error) {
+	out, stderr, err := r.exec(ctx, "", r.FFmpeg, []string{"-hide_banner", "-nostdin", "-loglevel", "error",
+		"-ss", num(t), "-i", path, "-frames:v", "1", "-vf", fmt.Sprintf("scale=%d:%d,format=gray", w, h), "-f", "rawvideo", "-"})
+	var ae *apperr.Error
+	if errors.As(err, &ae) {
+		return nil, err
+	}
+	if err != nil {
+		return nil, mediaErr("ffmpeg", err, stderr)
+	}
+	if len(out) != w*h {
+		return nil, apperr.New(apperr.Media, "ffmpeg returned %d bytes for a %dx%d frame", len(out), w, h)
+	}
+	return out, nil
+}
+
+// GrayFrames returns w x h grayscale frames sampled at fps over [start, start+dur).
+func (r Runner) GrayFrames(ctx context.Context, path string, start, dur float64, fps, w, h int) ([][]byte, error) {
+	out, stderr, err := r.exec(ctx, "", r.FFmpeg, []string{"-hide_banner", "-nostdin", "-loglevel", "error",
+		"-ss", num(start), "-t", num(dur), "-i", path,
+		"-vf", fmt.Sprintf("fps=%d,scale=%d:%d,format=gray", fps, w, h), "-f", "rawvideo", "-"})
+	var ae *apperr.Error
+	if errors.As(err, &ae) {
+		return nil, err
+	}
+	if err != nil {
+		return nil, mediaErr("ffmpeg", err, stderr)
+	}
+	var frames [][]byte
+	for n := w * h; len(out) >= n; out = out[n:] {
+		frames = append(frames, out[:n])
+	}
+	return frames, nil
+}
+
 func (r Runner) Poster(ctx context.Context, clip, dst string) error {
 	return r.ffmpeg(ctx, "", "-ss", "1.0", "-i", clip, "-frames:v", "1", "-q:v", "2", dst)
 }

@@ -34,7 +34,7 @@ func newFlags(name string) *flag.FlagSet {
 type runFlags struct {
 	fake                                                 bool
 	jobID, asr, lang, template, hookVoice, voice, cookie string
-	fromStage, workDir                                   string
+	fromStage, workDir, layout, facecam, captions        string
 	targetLen, maxClips                                  int
 }
 
@@ -46,7 +46,7 @@ func addRunFlags(fs *flag.FlagSet, cfg config.Config) *runFlags {
 	f := &runFlags{}
 	fs.BoolVar(&f.fake, "fake", false, "offline deterministic pipeline")
 	fs.StringVar(&f.jobID, "job-id", "", "explicit job id")
-	fs.StringVar(&f.asr, "asr", "fish", "fish or groq")
+	fs.StringVar(&f.asr, "asr", "auto", "auto, fish, groq or local")
 	fs.StringVar(&f.lang, "lang", "", "language hint (ISO 639-1)")
 	fs.StringVar(&f.template, "template", "karaoke-classic", "caption template id")
 	fs.IntVar(&f.targetLen, "target-len", 45, "target clip length in seconds")
@@ -55,6 +55,9 @@ func addRunFlags(fs *flag.FlagSet, cfg config.Config) *runFlags {
 	fs.StringVar(&f.voice, "voice", cfg.FishVoiceID, "Fish voice id")
 	fs.StringVar(&f.cookie, "cookies", cfg.YtdlpCookies, "yt-dlp cookies file")
 	fs.StringVar(&f.fromStage, "from-stage", "", "force redo from this stage")
+	fs.StringVar(&f.layout, "layout", "auto", "auto, split (gameplay top, facecam bottom) or center")
+	fs.StringVar(&f.facecam, "facecam", "", "facecam box x,y,w,h in pixels or fractions (forces split)")
+	fs.StringVar(&f.captions, "captions", "auto", "auto, streamer (only the streamer's voice) or all")
 	fs.StringVar(&f.workDir, "work-dir", cfg.WorkDir, "job workspace directory")
 	return f
 }

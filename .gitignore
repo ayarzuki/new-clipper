@@ -9,3 +9,6 @@ work/*
 # Source videos to clip (kept local, never committed)
 input/*
 !input/.gitkeep
+
+# Local Whisper models (downloaded on demand)
+models/

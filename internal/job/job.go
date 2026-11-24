@@ -48,9 +48,27 @@ func Create(workDir, id string, opts Options, now time.Time) (*Job, error) {
 	return j, j.write()
 }
 
+// readManifest retries briefly: on Windows a reader can be refused (or see
+// the file missing) for a moment while a writer renames the new manifest
+// over the old one.
+func readManifest(path string) ([]byte, error) {
+	var b []byte
+	var err error
+	for i := 0; i < 20; i++ {
+		if b, err = os.ReadFile(path); err == nil {
+			return b, nil
+		}
+		if _, serr := os.Stat(filepath.Dir(path)); serr != nil {
+			return nil, err
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	return nil, err
+}
+
 func Open(workDir, id string) (*Job, error) {
 	j := &Job{Dir: filepath.Join(workDir, id)}
-	b, err := os.ReadFile(j.Path("manifest.json"))
+	b, err := readManifest(j.Path("manifest.json"))
 	if err != nil {
 		return nil, apperr.New(apperr.BadInput, "job not found: %s", id)
 	}

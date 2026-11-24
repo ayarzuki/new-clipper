@@ -21,10 +21,12 @@ Real runs need these keys in the environment or in a `.env` next to the binary:
 
 | Key | Needed for |
 |---|---|
-| `FISH_API_KEY` | default transcription (`--asr fish`) and the hook voice |
-| `DEEPSEEK_API_KEY` | choosing the clips |
-| `GROQ_API_KEY` | only with `--asr groq` |
+| `DEEPSEEK_API_KEY` | **required**: choosing the clips |
+| `FISH_API_KEY` | optional: cloud transcription (`--asr fish`) and the hook voice |
+| `GROQ_API_KEY` | optional: cheap cloud transcription (`--asr groq`) |
 | `FISH_VOICE_ID` | optional: which Fish voice reads the hook |
+
+With only `DEEPSEEK_API_KEY`, transcription falls back to **local Whisper** on this machine (`--asr auto` picks Fish, then Groq, then local). Local Whisper is free but slow: plan on roughly real-time or slower on 2 vCPU, for example about 2 hours for a 2-hour video, before rendering starts. The first local run downloads the model once (`small-q5_1`, about 190 MB, into `models/`). Placeholder values copied from `.env.example` (such as `replace_me`) count as not set.
 
 ## Quick run (videos up to ~5 minutes)
 
@@ -73,7 +75,7 @@ The worker keeps running after your tool call ends. Only one job runs at a time.
 | 1 | `internal` | unexpected bug | report `error.message`; `resume <job_id>` once |
 | 2 | `bad_input` | bad flag, missing file, unknown job | fix the arguments |
 | 3 | `config` | missing key or tool | set the key named in `error.message`, or run `doctor` |
-| 4 | `provider_error` | Fish/Groq/DeepSeek failed | if `retryable` is true, `resume <job_id>` later; on Fish ASR trouble retry with `--asr groq` |
+| 4 | `provider_error` | Fish/Groq/DeepSeek failed | if `retryable` is true, `resume <job_id>` later; on Fish ASR trouble start a new job with `--asr groq` or `--asr local` |
 | 5 | `media_error` | download or ffmpeg failed | read `error.hint`; see "YouTube blocked" below |
 | 6 | `busy` | another job is running | `wait <error.job_id>`, then retry |
 | 7 | `still_running` | `wait` timed out; the job continues | call `wait` again |
@@ -105,11 +107,14 @@ Cloud servers often get `Sign in to confirm you're not a bot`. Fix it with eithe
 
 | Flag | Default | Notes |
 |---|---|---|
-| `--asr fish\|groq` | `fish` | Fish ≈ $0.36 per audio hour; Groq ≈ $0.036 |
+| `--asr auto\|fish\|groq\|local` | `auto` | auto = Fish if its key is set, else Groq, else local Whisper. Fish ≈ $0.36 per audio hour, Groq ≈ $0.036, local $0 but CPU-heavy |
 | `--lang <code>` | auto | e.g. `id`, `en`; also the language of title/hook/caption |
 | `--template <id>` | `karaoke-classic` | `new-clipper templates` lists all 8 |
+| `--layout auto\|split\|center` | `auto` | auto: if the video has a streamer facecam (a face that stays in one place), clips show the gameplay on top and the facecam below with captions on the seam; otherwise a center crop. The facecam crop follows the streamer's face within each clip (sampled every second, smoothed, small moves ignored); a clip where the face is absent uses the center crop |
+| `--facecam x,y,w,h` | detected | manual facecam box in source pixels or fractions (e.g. `0.73,0.63,0.27,0.37`); forces the split layout |
+| `--captions auto\|streamer\|all` | `auto` | streamer: captions show only the streamer's voice; DeepSeek labels each clip's lines and drops game characters, cutscenes and videos (one small call per clip). auto = streamer for split-layout streams, all otherwise. Also accepted by `resume` |
 | `--target-len <s>` | 45 | preferred clip length |
-| `--max-clips <n>` | 10 | |
+| `--max-clips <n>` | 10 | how many clips to make (1–50), spread across the whole video. Change it on a finished job with `resume <job_id> --from-stage select --max-clips 20 --detach` (re-picks clips from the saved transcript, no re-transcription) |
 | `--hook-voice auto\|on\|off` | `auto` | auto = on when `FISH_API_KEY` is set |
 | `--voice <id>` | `FISH_VOICE_ID` | Fish voice model id |
 | `--job-id <id>` | generated | |
@@ -117,7 +122,7 @@ Cloud servers often get `Sign in to confirm you're not a bot`. Fix it with eithe
 
 ## Cost per hour of source video
 
-Default (Fish transcription) ≈ $0.37. With `--asr groq` ≈ $0.04. DeepSeek clip selection costs about $0.005 and the hook voices are negligible.
+With Fish transcription ≈ $0.37. With Groq ≈ $0.04. With local Whisper (DeepSeek key only) ≈ $0.005, the DeepSeek clip selection; it costs CPU time instead. Hook voices are negligible.
 
 ## Disk
 

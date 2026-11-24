@@ -6,15 +6,16 @@ Long video (YouTube URL or file) → ready-to-post 9:16 shorts for Reels, TikTok
 
 ```
 ingest ─▶ asr ─▶ normalize ─▶ select ─▶ render ─▶ package
-yt-dlp    Fish    words →     DeepSeek   ffmpeg     metadata.json
-ffprobe   (or     sentences   + strict   9:16 + ASS
-          Groq)               checks     + Fish hook voice
+yt-dlp    Fish,   words →     DeepSeek   ffmpeg     metadata.json
+ffprobe   Groq    sentences   + strict   9:16 + ASS
+          or local            checks     + Fish hook voice
+          Whisper
 ```
 
 ## Install on the VM
 
 ```bash
-bash scripts/setup-vm.sh                    # ffmpeg + yt-dlp (apt if sudo works, else static builds in ~/.local/bin)
+bash scripts/setup-vm.sh                    # ffmpeg + yt-dlp + whisper-cli (apt if sudo works, else static builds in ~/.local/bin)
 cp dist/new-clipper-linux-amd64 ~/.local/bin/new-clipper
 cp .env.example ~/.local/bin/.env           # then fill in the keys
 new-clipper doctor
@@ -25,12 +26,16 @@ Build the binaries on any machine with Go 1.26: `bash scripts/build.sh` (or `scr
 ## Use
 
 ```bash
-new-clipper run <url|file> [--asr fish|groq] [--lang id] [--template bold-pop] [--max-clips 10]
+new-clipper run <url|file> [--asr auto|fish|groq|local] [--lang id] [--template bold-pop] [--max-clips 10]
 new-clipper start <url|file> [same flags]   # background; then:
 new-clipper wait <job_id> --timeout 300s    # exit 7 = still running, call again
 new-clipper status <job_id> | list | resume <job_id> | clean --done | templates | doctor | version
 new-clipper run --fake demo                 # offline test, no keys
 ```
+
+Streams with a facecam are detected automatically (a face that stays in one place across the video, found with the pure-Go `pigo` detector). Their clips use a split layout: gameplay 1080×1080 on top, facecam 1080×840 below, captions on the seam. Within each clip the facecam crop follows the face: it is sampled every second, smoothed, and small moves are ignored, so the crop pans gently instead of jittering. A clip in which the face is absent falls back to the center crop. Use `--layout center` to turn this off, or `--facecam x,y,w,h` to set the box by hand.
+
+Captions are made from the transcript: the ASR gives every word with its time, words are grouped into sentences, and each clip gets an ASS subtitle file (3 words per line, the spoken word highlighted) that ffmpeg burns in, plus a plain `.srt`. A stream has one audio track for both the streamer's microphone and the game, so the ASR also hears game characters. For streams (`--captions auto` with the split layout, or `--captions streamer`) DeepSeek reads each clip's lines once and drops the ones that are not the streamer; the answer is cached in `clips/NN.speech.json`. `--captions all` keeps everything.
 
 Each command prints one JSON object on stdout. Exit codes: 0 ok, 1 internal, 2 bad input, 3 config, 4 provider, 5 media, 6 busy, 7 still running, 8 no speech.
 
@@ -47,7 +52,9 @@ Each command prints one JSON object on stdout. Exit codes: 0 ok, 1 internal, 2 b
 
 ## Cost per hour of source video
 
-| | Fish ASR (default) | Groq ASR |
+Only `DEEPSEEK_API_KEY` is required. Without a Fish or Groq key, transcription runs locally with Whisper (whisper.cpp): free, but CPU-heavy. Expect roughly real time or slower on 2 vCPU. On machines whose ffmpeg has the `whisper` filter (ffmpeg 8 builds such as gyan.dev on Windows) it uses that filter, and a GPU if present. Otherwise it uses `whisper-cli`, which `setup-vm.sh` installs. The model (`WHISPER_MODEL`, default `small-q5_1`, about 190 MB) downloads into `models/` on first use.
+
+| | Fish ASR | Groq ASR |
 |---|---|---|
 | Transcription | $0.36 | $0.036 |
 | DeepSeek `deepseek-flash` clip selection | ~$0.005 | ~$0.005 |

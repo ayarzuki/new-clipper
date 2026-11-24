@@ -41,3 +41,26 @@ func TestFromEnvOverrides(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 }
+
+func TestPlaceholderKeysAreUnset(t *testing.T) {
+	t.Setenv("FISH_API_KEY", "replace_me")
+	t.Setenv("DEEPSEEK_API_KEY", "sk-replace_me")
+	t.Setenv("GROQ_API_KEY", "gsk_replace_me")
+	t.Setenv("FISH_VOICE_ID", "")
+	c := FromEnv()
+	if c.FishAPIKey != "" || c.DeepSeekAPIKey != "" || c.GroqAPIKey != "" {
+		t.Fatalf("placeholders must read as unset: %+v", c)
+	}
+	if !IsPlaceholder("replace_me") || IsPlaceholder("sk-abc123") || IsPlaceholder("") {
+		t.Fatal("IsPlaceholder")
+	}
+}
+
+func TestWhisperDefaults(t *testing.T) {
+	t.Setenv("WHISPER_MODEL", "")
+	t.Setenv("CLIPPER_MODELS_DIR", "")
+	c := FromEnv()
+	if c.WhisperModel != "small-q5_1" || c.ModelsDir != "models" || c.ModelsBaseURL != "https://huggingface.co/ggerganov/whisper.cpp/resolve/main" {
+		t.Fatalf("%+v", c)
+	}
+}
