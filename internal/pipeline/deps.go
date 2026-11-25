@@ -31,7 +31,9 @@ type Synth interface {
 type Deps struct {
 	Media media.Runner
 	ASR   asr.Provider
-	LLM   Selector
+	// Retime, when set, transcribes each clip again for word-timed captions.
+	Retime asr.Provider
+	LLM    Selector
 	// Speech, when set, keeps game and video voices out of a stream's captions.
 	Speech    SpeechLabeler
 	TTS       Synth
@@ -114,6 +116,14 @@ func NewDeps(cfg config.Config, opts job.Options, log io.Writer) (Deps, []string
 	case "local":
 		d.ASR = asr.Local{CLI: cfg.WhisperCLI, FFmpeg: d.Media.FFmpeg, Model: cfg.WhisperModel, ModelsDir: cfg.ModelsDir,
 			ModelsBaseURL: cfg.ModelsBaseURL, Threads: d.Media.Threads, Nice: d.Media.Nice, Log: log}
+		// Local Whisper times phrases, not words: with a cloud key, each
+		// clip (about 45 s) is transcribed again so captions follow the voice.
+		switch {
+		case cfg.FishAPIKey != "":
+			d.Retime = asr.Fish{APIKey: cfg.FishAPIKey, Model: cfg.FishASRModel, BaseURL: cfg.FishBaseURL}
+		case cfg.GroqAPIKey != "":
+			d.Retime = asr.Groq{APIKey: cfg.GroqAPIKey, BaseURL: cfg.GroqBaseURL}
+		}
 	case "fish":
 		if cfg.FishAPIKey == "" {
 			return Deps{}, nil, missingKey("FISH_API_KEY", "--asr fish")

@@ -56,6 +56,24 @@ func TestGroupMaxWordsAndSeconds(t *testing.T) {
 	}
 }
 
+func TestGroupMaxUsesItsOwnLimits(t *testing.T) {
+	var ws []Word
+	for i := 0; i < 25; i++ {
+		ws = append(ws, w("x", float64(i)*0.2, float64(i)*0.2+0.2))
+	}
+	got := GroupMax(ws, 10, 4)
+	if len(got) != 3 || len(got[0].Words) != 10 || len(got[2].Words) != 5 {
+		t.Fatalf("want 10+10+5 words, got %d sentences", len(got))
+	}
+	ws = nil
+	for i := 0; i < 6; i++ {
+		ws = append(ws, w("y", float64(i)*0.9, float64(i+1)*0.9))
+	}
+	if got := GroupMax(ws, 10, 4); len(got) != 2 || len(got[0].Words) != 5 {
+		t.Fatalf("want break once span >= 4s, got %d sentences", len(got))
+	}
+}
+
 func TestBuildUsesHintsWhenPresent(t *testing.T) {
 	hints := []Sentence{{Start: 0, End: 2.004, Text: " Hello world. "}, {Start: 2.004, End: 4, Text: "Bye now."}}
 	words := []Word{w("Hello", 0, 0.8), w("world", 0.9, 1.6), w("Bye", 2.1, 2.5), w("now", 2.6, 3.0), w("late", 4.5, 4.8)}

@@ -63,7 +63,11 @@ func sentenceOf(ws []Word) Sentence {
 
 // Group splits a flat word stream at sentence punctuation, pauses >= 0.7 s,
 // 20 words, or 8 s of span — whichever comes first.
-func Group(words []Word) []Sentence {
+func Group(words []Word) []Sentence { return GroupMax(words, maxWords, maxSeconds) }
+
+// GroupMax is Group with other word and span limits, for caption-sized lines
+// from providers that send words without punctuation.
+func GroupMax(words []Word, maxWords int, maxSeconds float64) []Sentence {
 	out := []Sentence{}
 	var cur []Word
 	for i, w := range words {

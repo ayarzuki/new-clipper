@@ -147,7 +147,11 @@ func render(ctx context.Context, j *job.Job, d Deps) error {
 		if err != nil {
 			return err
 		}
-		clipSents, err := captionSentences(ctx, j, d, m, c, sents)
+		clipSents, err := clipTranscript(ctx, j, d, m, c, sents)
+		if err != nil {
+			return err
+		}
+		clipSents, err = captionSentences(ctx, j, d, m, c, clipSents)
 		if err != nil {
 			return err
 		}

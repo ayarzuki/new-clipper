@@ -45,7 +45,7 @@ func selectStage(ctx context.Context, j *job.Job, d Deps) error {
 // clips folder never mixes old and new clips. Hook voices stay: their cache
 // is keyed by text, voice and model.
 func clearClipOutputs(j *job.Job) {
-	for _, pattern := range []string{"*.mp4", "*.ass", "*.srt", "*_poster.jpg", "*.track.json", "*.speech.json"} {
+	for _, pattern := range []string{"*.mp4", "*.ass", "*.srt", "*_poster.jpg", "*.track.json", "*.speech.json", "*.words.json"} {
 		matches, _ := filepath.Glob(filepath.Join(j.Dir, "clips", pattern))
 		for _, f := range matches {
 			os.Remove(f)

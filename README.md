@@ -37,6 +37,8 @@ Streams with a facecam are detected automatically (a face that stays in one plac
 
 Captions are made from the transcript: the ASR gives every word with its time, words are grouped into sentences, and each clip gets an ASS subtitle file (3 words per line, the spoken word highlighted) that ffmpeg burns in, plus a plain `.srt`. A stream has one audio track for both the streamer's microphone and the game, so the ASR also hears game characters. For streams (`--captions auto` with the split layout, or `--captions streamer`) DeepSeek reads each clip's lines once and drops the ones that are not the streamer; the answer is cached in `clips/NN.speech.json`. `--captions all` keeps everything.
 
+Local Whisper through ffmpeg's `whisper` filter only times whole phrases, so its words are spread evenly across each phrase and the highlight drifts from the voice (measured: 0.35 s typical, several seconds in places). When a job is transcribed locally and `FISH_API_KEY` (or `GROQ_API_KEY`) is set, each clip's own audio (the clip plus 1 s either side) is transcribed again in the cloud for word timings before its captions are made: about $0.005 per 45 s clip on Fish. The words are cached in `clips/NN.words.json`. If that call fails, the clip keeps the local timing and the job gets a warning.
+
 Each command prints one JSON object on stdout. Exit codes: 0 ok, 1 internal, 2 bad input, 3 config, 4 provider, 5 media, 6 busy, 7 still running, 8 no speech.
 
 ## Web UI
